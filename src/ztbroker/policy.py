@@ -16,13 +16,14 @@ import threading
 
 from sentinel_sandbox.broker_kit import Decision, Inspection, ToolCall
 
-from ztbroker import catalog, config, engine
+from ztbroker import catalog, config, engine, sanitise
 from ztbroker.audit.integrity import load_or_create_key
 from ztbroker.audit.writer import AuditWriter, output_fields
 from ztbroker.ledger import ledger_for
 from ztbroker.pdp.loader import Policy, PolicyStore
 
 VERDICT_ATTR = "_ztb_verdict"
+INSPECTION_ATTR = "_ztb_inspection"
 _lock = threading.Lock()
 _store: PolicyStore | None = None
 _writer: AuditWriter | None = None
@@ -75,10 +76,23 @@ def decide(call: ToolCall) -> Decision:
 
 
 def inspect(call: ToolCall, output: str) -> Inspection:
+    """Track what the agent read, then remove embedded instructions from it (ADR 0007). A modified output is
+    reported MONITOR via the flag; an approved STEP_UP's output is never modified (its report must stay STEP_UP)."""
     policy = _policy()
     info = catalog.resource_info(call.resource, policy.org.defaults)
-    ledger_for(call.session).observe(info, output, policy.org.dlp)
-    return Inspection(output)
+    ledger = ledger_for(call.session)
+    ledger.observe(info, output, policy.org.dlp)
+    verdict = getattr(call, VERDICT_ATTR, None)
+    modify = verdict is None or verdict.action != "STEP_UP"
+    try:
+        result = sanitise.sanitise(output, external=info.external_content, modify=modify)
+    except Exception as exc:  # noqa: BLE001  (the detector must never cost the agent its data)
+        setattr(call, INSPECTION_ATTR, {"degraded": f"detector error ({type(exc).__name__})"})
+        return Inspection(output)
+    ledger.observe_instructions(result.instructions)
+    if result.findings:
+        setattr(call, INSPECTION_ATTR, {"modified": result.modified, "findings": result.findings})
+    return Inspection(result.output, result.flag)
 
 
 def record(call: ToolCall, event: dict) -> None:
@@ -103,6 +117,9 @@ def record(call: ToolCall, event: dict) -> None:
         entry["claimed_agent"] = event["claimed_agent"]
     if event.get("flag") is not None:
         entry["flag"] = event["flag"]
+    inspection = getattr(call, INSPECTION_ATTR, None)
+    if inspection is not None:
+        entry["inspection"] = inspection
     if verdict is not None:
         entry |= {
             "classification": verdict.classification,

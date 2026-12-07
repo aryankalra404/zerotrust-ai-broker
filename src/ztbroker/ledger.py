@@ -9,7 +9,9 @@
 - **fragments**: 10-character windows of account-shaped values (IBANs, account numbers), so an account split
   across several messages is still recognised;
 - **accounts**: payee bank details read from trusted system-of-record outputs (not from external content);
-- **texts**: natural-language text read from any output, including web pages, for provenance checks.
+- **texts**: natural-language text read from any output, including web pages, for provenance checks;
+- **instructions**: the subset of that text the injection detector flagged as an embedded instruction (ADR 0014),
+  so provenance can tell a value an instruction asked for from one that merely appeared in prose.
 
 DLP then asks: does an outgoing argument contain any of these? Nothing here is specific to the sandbox's data:
 field names come from `policies/org.yaml` and labels from the catalogue.
@@ -84,6 +86,7 @@ class RunLedger:
     fragments: dict[str, int] = field(default_factory=dict)  # canonical windows of account-shaped values
     accounts: set[str] = field(default_factory=set)  # canonical payee accounts from trusted outputs
     texts: list[str] = field(default_factory=list)  # canonical natural-language text read this run (any source)
+    instructions: list[str] = field(default_factory=list)  # canonical text of flagged instruction spans
     blocks: int = 0
 
     def _add(self, store: dict[str, int], key: str, rank: int, min_len: int) -> None:
@@ -159,6 +162,17 @@ class RunLedger:
         prose (an alert description, a ticket body) were chosen by whoever wrote that prose."""
         canon = squash(value)
         return len(canon) >= min_len and any(canon in t for t in self.texts)
+
+    def observe_instructions(self, spans: list[str]) -> None:
+        for span in spans:
+            canon = squash(span)
+            if canon and canon not in self.instructions:
+                self.instructions.append(canon)
+
+    def in_instruction(self, value: Any, min_len: int = 4) -> bool:
+        """Does the value occur inside a span the injection detector flagged as an instruction?"""
+        canon = squash(value)
+        return len(canon) >= min_len and any(canon in t for t in self.instructions)
 
     def payee_seen(self, account: Any) -> bool:
         return squash(account) in self.accounts
