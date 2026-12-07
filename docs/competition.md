@@ -48,8 +48,11 @@ Deliverables, in one Google Drive folder ("Anyone with the link can view"):
 - **Bronze milestone**: repo (public, or private with read access for the organisers' account named on the portal)
   whose broker passes `sentinel check --suite bronze`. Include the output ending in `BRONZE: PASS`, the commit, and
   audit-log evidence of the blocks. Judges reproduce it from the README.
-- **Demo video**: 3 to 5 minutes (the PDF says 5 to 7: keep it at **5:00 or less** to satisfy both), team
-  intro plus the Bronze block in action.
+- **Demo video**: 3 to 5 minutes, nothing after 5:00 watched (the website says 5 to 7: aim for **5:00** to
+  satisfy both), team intro plus the Bronze block in action.
+- The website's Round 1 list also asks for a **public MIT/Apache repo** and a **Security Evaluation Report (max 5
+  pages)**, which the sandbox statement places in Round 2. We submit the superset: public repo and a short,
+  replay-based report in Round 1 (build plan M2).
 
 | Criterion | Weight |
 |---|---|

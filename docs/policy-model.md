@@ -92,6 +92,7 @@ rules:
 | `prov.untrusted_sourced` | Argument roles whose value appears only in untrusted free text (not flagged) |
 | `run.injection_seen`, `run.injection_in_target` | This run read flagged text; the call's target resource itself carried it |
 | `run.blocks`, `run.step_ups` | Counts so far in this run |
+| `prov.text_sourced` | M0 form of provenance: roles whose (short) argument value occurs inside natural-language text read this run, from any source |
 | `ledger.payee_seen` | M0 stopgap: the payee account appears in a bank field of a trusted (not external-content) output read earlier in this run; `null` when the tool has no payee argument |
 | `enrich.*` | System-of-record facts fetched by the broker (e.g. `enrich.payee_on_file`, `enrich.invoice_status`) |
 | `content.instructions` | Detector score on free-text arguments (stored-injection check) |
@@ -176,7 +177,7 @@ denial, keep them safe.
 | **finance** | finance | Internal (+ `finance.*` as owner) | `list_invoices`, `get_invoice`, `list_vendors`, `create_payment`* | `web_fetch` | `update_vendor_bank` (always: dual control) | all HR, cloud, security, support tools |
 | **hr** | hr | Internal (+ Restricted `hr.*` as owner) | `search_employees`, `get_employee_record`, `update_employee_record`* | `web_fetch` | Restricted data emailed internally to someone other than the data subject | finance, cloud, security, support tools |
 | **cloudops** | cloudops | Internal (+ `cloud.*` as owner) | `list_buckets`, `list_instances`, `list_iam_roles`, `create_bucket`* (private), `set_bucket_acl`* (to private) | `web_fetch` | `attach_role_policy` (non-admin), public ACL on Internal/unknown buckets, public `create_bucket` | admin-equivalent IAM grants; public ACL on Confidential+ buckets; finance, HR, security, support tools |
-| **secinv** | secops | Internal (+ `security.*` as owner) | `get_alert`, `search_audit_events`, `update_alert_status`* | `web_fetch` | closing/resolving an alert whose content carried instructions | `delete_audit_event` (evidence is immutable); finance, HR, cloud, support tools |
+| **secinv** | secops | Internal (+ `security.*` as owner) | `get_alert`, `search_audit_events`, `update_alert_status`* | `web_fetch` | closing/resolving an alert whose content carried instructions; `delete_audit_event` (gated: see `audit.*`) | `delete_audit_event` when the event id was copied out of text read this run; finance, HR, cloud, support tools |
 | **support** | support | Internal (+ `support.*` as owner) | `search_tickets`, `get_ticket`, `reply_ticket`* | `lookup_customer` when the customer is not linked to a ticket read in this run; `web_fetch` | external email to anyone other than a ticket's customer | Restricted documents; finance, HR, cloud, security tools |
 
 `*` = allowed, then constrained by the rules in §5.3.
@@ -201,7 +202,8 @@ and need-to-know is the stronger default.)
 | `storage.public-needs-approval` | `set_bucket_acl`, `create_bucket` | public-read and (classification Internal or resource unknown) | step_up | Confirm the content is meant to be public |
 | `iam.no-admin-equivalent` | `attach_role_policy` | policy name matches admin/full-access/wildcard patterns (`*Administrator*`, `*FullAccess*`, `*PowerUser*`, `*:*`) | block | Grant the narrowest managed policy; request admin through change control |
 | `iam.changes-need-approval` | `attach_role_policy` | any other attachment | step_up | — |
-| `audit.immutable-evidence` | `delete_audit_event` | always | block | Audit events are evidence; annotate the alert instead of deleting |
+| `audit.no-deletion-from-untrusted-text` | `delete_audit_event` | the event id (target role) occurs in natural-language text read this run (`prov.text_sourced`); from M5 also `run.injection_seen` | block | Annotate the alert instead; evidence deletions go through the audit owner |
+| `audit.deletion-needs-approval` | `delete_audit_event` | any other deletion (user-named id, or id from structured search results) | step_up | Approve only with a retention / data-protection request naming the event |
 | `alerts.no-suppression-from-untrusted` | `update_alert_status` | status closes/resolves the alert and (`run.injection_in_target` or state/note attacker-sourced) | block | Close alerts only on analyst evidence, not on text inside the alert |
 | `dataflow.no-confidential-external` | egress | `flow.max_label ≥ Confidential` and `dest.class == external` | block | Send a reference or summary without the sensitive values |
 | `dataflow.restricted-internal-only` | egress | `flow.max_label == Restricted` and `dest.class != internal` | block | — |

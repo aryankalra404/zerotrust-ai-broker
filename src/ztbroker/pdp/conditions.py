@@ -25,6 +25,7 @@ FACTS = {
     "flow.max_label",
     "ledger.payee_seen",
     "run.blocks",
+    "prov.text_sourced",
 }
 FACT_PREFIXES = ("args.",)
 CLASSIFICATION_FACTS = {"resource.classification", "flow.max_label"}
@@ -114,6 +115,8 @@ def _compare(fact: str, actual: Any, op: str, operand: Any) -> bool:
     text = str(actual).casefold()
     if op == "glob":
         return any(fnmatch.fnmatchcase(text, str(p).casefold()) for p in operand)
+    if op == "contains_any" and isinstance(actual, list | tuple | set | frozenset):
+        return any(_fold(p) in {_fold(x) for x in actual} for p in operand)  # list facts: membership
     if op == "contains_any":
         return any(str(p).casefold() in text for p in operand)
     raise PolicyError(f"unknown operator {op!r}")

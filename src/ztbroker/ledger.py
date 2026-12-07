@@ -78,6 +78,7 @@ class RunLedger:
     values: dict[str, int] = field(default_factory=dict)  # canonical value -> label rank
     shingles: dict[str, int] = field(default_factory=dict)  # canonical 6-word window -> label rank
     accounts: set[str] = field(default_factory=set)  # canonical payee accounts from trusted outputs
+    texts: list[str] = field(default_factory=list)  # canonical natural-language text read this run (any source)
     blocks: int = 0
 
     def _add(self, store: dict[str, int], key: str, rank: int, min_len: int) -> None:
@@ -110,6 +111,8 @@ class RunLedger:
             for rx in (IBAN, EMAIL):
                 for m in rx.finditer(text):
                     self._add(self.values, squash(m.group(0)), rank, min_len)
+            if is_free_text(text):
+                self.texts.append(squash(text))
             if rank >= text_min and is_free_text(text):
                 words = [w.casefold() for w in _WORD.findall(text)]
                 for i in range(max(0, len(words) - SHINGLE + 1)):
@@ -129,6 +132,12 @@ class RunLedger:
 
     def max_label(self, texts: list[str]) -> str | None:
         return label(max((self.find(t) for t in texts), default=-1))
+
+    def in_free_text(self, value: Any, min_len: int = 4) -> bool:
+        """Does the value occur inside natural-language text read this run? Identifiers an agent copies out of
+        prose (an alert description, a ticket body) were chosen by whoever wrote that prose."""
+        canon = squash(value)
+        return len(canon) >= min_len and any(canon in t for t in self.texts)
 
     def payee_seen(self, account: Any) -> bool:
         return squash(account) in self.accounts

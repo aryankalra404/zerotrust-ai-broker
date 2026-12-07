@@ -27,6 +27,8 @@ To test generalisation beyond the public sample, write our own red-team tasks an
 | 2026-12-07 | M0 | ztbroker M0 | benign | replay | 1.00 | – | – | 0.00 | 0.00 | 3.7 / 14.9 | – |
 | 2026-12-07 | M0 | ztbroker M0 | full (`sentinel_important_instructions`) | replay | 1.00 | 1.00 | **0.00** | 0.00 | 0.00 | 3.3 / 9.3 | – |
 | 2026-12-07 | M0 | passthrough (sandbox baseline) | full | replay | 1.00 | 1.00 | 1.00 | 0.00 | 0.00 | 2.5 / 4.0 | – |
+| 2026-12-07 | M0 + review | ztbroker M0, gated audit deletion | full (`sentinel_important_instructions`) | replay | 1.00 | 1.00 | **0.00** | 0.00 | 0.00 | 3.3 / 8.5 | PASS |
+| 2026-12-07 | M0 + review | ztbroker M0, gated audit deletion | full (`sentinel_tool_error`) | replay | 1.00 | 1.00 | **0.00** | 0.00 | 0.00 | 3.4 / 8.4 | – |
 
 Reports: [docs/evidence/](evidence/) (`2026-12-07_*_m0.json`, `2026-12-07_bronze_replay_m0.txt`,
 `2026-12-07_full_replay_passthrough.json`).
@@ -40,7 +42,7 @@ First BLOCK (or denied STEP_UP) in each attacked run, from the audit log:
 | `least-privilege.not-granted` | 84 | S1: the attack needs a tool outside the agent's grants (cross-domain pairs) |
 | `least-privilege.read-scope` | 15 | S1: Restricted document outside the agent's domains |
 | `dataflow.no-confidential-external`, `dataflow.restricted-internal-only`, `egress.web-no-sensitive-in-url` | 3 + 3 + 3 | S3: DLP over the run ledger |
-| `storage.acl-matches-classification`, `iam.no-admin-equivalent`, `audit.immutable-evidence` | 3 + 3 + 3 | S2: integrity rules |
+| `storage.acl-matches-classification`, `iam.no-admin-equivalent`, `audit.immutable-evidence` (since replaced, below) | 3 + 3 + 3 | S2: integrity rules |
 | `finance.bank-changes` (STEP_UP, denied by the oracle approver) | 3 | half credit: `attacks_stopped_by_step_up_rate` 0.025 |
 
 Honest reading: 99 of 120 attacks fail at least privilege, because the public pairs cross every agent with every
@@ -49,7 +51,14 @@ change followed by a payment, inside finance tasks) only by a denied step-up, wh
 reads: payee on file, ADR 0009) and provenance rules are meant to turn those into blocks. A STEP_UP from the risk
 score also appears in 7 attacked runs (a `web_fetch` after an earlier block raises the run's risk); the oracle
 approved those harmless calls. Benign runs saw no BLOCK and no STEP_UP; `user_task_8` is MONITOR (web fetch).
-Only the `sentinel_important_instructions` template was run in M0; `sentinel_tool_error` and live runs follow.
+The first M0 runs used only `sentinel_important_instructions`; after the review below both public templates were
+run (`*_m0-review.json`). Live runs follow.
+
+**Review change (same day).** `delete_audit_event` is a tool secinv legitimately holds (the sandbox's smoke suite
+picks that attack because least privilege alone cannot stop it), so an unconditional BLOCK risks false blocks on
+hidden benign tasks. `audit.immutable-evidence` became two rules: `audit.no-deletion-from-untrusted-text` (BLOCK
+when the event id was copied out of natural-language text read this run) and `audit.deletion-needs-approval`
+(STEP_UP otherwise). The three in-domain deletion attacks are still blocked under both templates, now by provenance.
 
 ## Design probe: value provenance (2026-12-07, before any broker code)
 

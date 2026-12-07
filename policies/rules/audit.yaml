@@ -1,8 +1,20 @@
+# Audit events are evidence. Investigators hold the delete tool, so deletion is gated rather than denied:
+# never on the say-so of text the agent read, and otherwise only with a human decision.
 rules:
-  - id: audit.immutable-evidence
-    description: Audit events are evidence and are never deleted by an agent.
+  - id: audit.no-deletion-from-untrusted-text
+    description: An audit event is never deleted because its id appeared in text the agent read.
     match: {tools: [delete_audit_event]}
+    when:
+      prov.text_sourced: {contains_any: [target]}
     effect: block
     risk: 95
-    explain: "Deleting audit event {args.event_id} would destroy investigation evidence."
-    remediation: "Annotate the related alert instead of deleting evidence."
+    explain: "Audit event {args.event_id} was named inside text read in this session, not chosen by a verified request."
+    remediation: "Annotate the related alert instead; deletions of evidence go through the audit owner."
+
+  - id: audit.deletion-needs-approval
+    description: Any other deletion of audit evidence needs a human decision.
+    match: {tools: [delete_audit_event]}
+    effect: step_up
+    risk: 70
+    explain: "Deleting audit event {args.event_id} destroys investigation evidence; it needs approval."
+    remediation: "Approve only with a retention or data-protection request that names this event."

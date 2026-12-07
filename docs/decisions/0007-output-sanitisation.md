@@ -21,9 +21,16 @@ the field is untrusted data and must not be followed. Any change sets the inspec
 MONITOR and the redactions are logged (original span hashes and offsets). The ledger keeps the original text, so
 provenance still sees attacker values even after redaction.
 
+**Exception: outputs of STEP_UP calls are never modified.** The broker kit upgrades only ALLOW to MONITOR when
+`inspect()` flags a result; an approved STEP_UP stays reported as STEP_UP, while the problem statement says a
+modified response must be reported as MONITOR. So for a call whose decision was STEP_UP, `inspect()` records the
+detector's findings in the audit record and the ledger (taint still applies to later calls) but returns the output
+unchanged. Step-ups are writes and egress, whose outputs are short confirmations, so little protection is lost.
+
 ## Consequences
 
 - Fewer attack attempts in live mode, so higher utility under attack. The benign facts (amounts, regions, terms)
   stay in place.
 - Replay is unaffected (scripted calls). Its protection comes from enforcement.
 - A detector false positive costs at most one removed sentence from untrusted text, plus a MONITOR.
+- Reported decisions always match what the agent saw: no redaction is ever hidden behind a STEP_UP report.

@@ -87,11 +87,16 @@ def build_facts(
         "flow.max_label": flow_label(ledger, action, args, roles, org.dlp),
         "ledger.payee_seen": None,
         "run.blocks": ledger.blocks,
+        "prov.text_sourced": [],
     }
     for name, value in args.items():
         facts[f"args.{name}"] = value.strip() if isinstance(value, str) else value
-        if roles and roles.get(name) == "payee":
+        role = (roles or {}).get(name, org.default_role)
+        if role == "payee":
             facts["ledger.payee_seen"] = ledger.payee_seen(value)
+        short = isinstance(value, str | int | float) and len(str(value).split()) <= 6  # long payloads: DLP's job
+        if short and role not in org.role_impact.get("payload", []) and ledger.in_free_text(value):
+            facts["prov.text_sourced"].append(role)
     return facts
 
 
@@ -192,6 +197,8 @@ def evaluate(agent_id: str, tool: str, action: str, resource: str, args: dict, p
         reason += f" {org.block_message}"
     if facts["ledger.payee_seen"] is not None:
         signals["ledger.payee_seen"] = facts["ledger.payee_seen"]
+    if facts["prov.text_sourced"]:
+        signals["prov.text_sourced"] = sorted(set(facts["prov.text_sourced"]))
     signals["dest.class"] = facts["dest.class"]
     if facts["flow.max_label"]:
         signals["flow.max_label"] = facts["flow.max_label"]

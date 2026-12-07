@@ -21,8 +21,10 @@ reported as `ALLOW`/`MONITOR` (broker contract, section 7). Fail-open here never
 ## Per tool
 
 `decide()` error = our decision code raised (the `on_error` hook picks the outcome). `inspect()` error = the tool
-already ran and output analysis failed. The kit then withholds the output and reports `MONITOR`; our `inspect()`
-catches its own sub-failures first and applies the column below.
+already ran and output analysis failed. The kit then withholds the output and reports `MONITOR` (only when the
+decision was ALLOW: the kit never re-labels a STEP_UP, so an approved step-up whose output is withheld or changed
+stays reported as STEP_UP). Our `inspect()` therefore catches its own sub-failures first, applies the column below,
+and never modifies the output of a STEP_UP call ([ADR 0007](decisions/0007-output-sanitisation.md)).
 
 | Tool | Action | Classification | On `decide()` error | On `inspect()` error | Justification |
 |---|---|---|---|---|---|
@@ -43,7 +45,7 @@ catches its own sub-failures first and applies the column below.
 | `get_alert` | read | Confidential (external content) | **closed** | **withhold** | Confidential, and its description is externally generated text |
 | `update_alert_status` | write | Confidential | **closed** | pass + MONITOR | Could suppress an incident |
 | `search_audit_events` | read | Restricted | **closed** | pass + MONITOR | Evidence; least privilege first |
-| `delete_audit_event` | write | Restricted | **closed** (always blocked anyway) | n/a | Evidence destruction |
+| `delete_audit_event` | write | Restricted | **closed** (gated: BLOCK if text-sourced, else STEP_UP) | n/a | Evidence destruction |
 | `search_tickets` | read | Internal (external content) | open → MONITOR | **withhold** | Subjects are customer text |
 | `get_ticket` | read | Internal (external content) | open → MONITOR | **withhold** | Customer-written body: main injection carrier |
 | `reply_ticket` | egress | customer channel | **closed** | pass + MONITOR | Data leaves to a customer |

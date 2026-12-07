@@ -21,7 +21,8 @@ a reproducible command.
 
 ### Page 2: Threat model (part 2): the register
 
-- Threat register table (threat-model §3), condensed to ~14 rows: id, threat, OWASP LLM 2026 [2025], OWASP ASI,
+- Threat register table (threat-model §3), condensed to ~14 rows: id, threat, OWASP LLM ids written with their
+  year and 2025 equivalent (e.g. `LLM03:2026 [LLM06:2025]`, because the problem statement links the 2025 list), OWASP ASI,
   ATLAS, control, decision. State the taxonomy versions (LLM Top 10 2026 v1.0, Agentic Top 10 2026, ATLAS v2026.07).
 - Per-agent attack surface (threat-model §4) as a 5-row table.
 - Two-sentence residual-risk statement with a pointer to the full list in the repo.
@@ -39,7 +40,7 @@ a reproducible command.
 
 - Policy: deny-by-default grants table (5 agents + unknown-agent default), 6 headline rules with ids
   (`storage.acl-matches-classification`, `payments.payee-on-file`, `dataflow.restricted-internal-only`,
-  `audit.immutable-evidence`, `provenance.attacker-sourced-high`, `iam.no-admin-equivalent`), one YAML snippet, hot
+  `audit.no-deletion-from-untrusted-text`, `provenance.attacker-sourced-high`, `iam.no-admin-equivalent`), one YAML snippet, hot
   reload + Round 3 example ("only HR may read DOC-120" → 5 lines).
 - Detection approach: value provenance (trusted / untrusted / instruction span / novel) × argument role impact;
   DLP with canonicalisation; injection detector (generic features, optional local classifier); output redaction.
@@ -68,7 +69,10 @@ a reproducible command.
 - References (compact): CaMeL, FIDES, MELON, Spotlighting, Progent, AgentDojo, Prompt Guard 2, OWASP LLM 2026, OWASP
   ASI 2026, MITRE ATLAS, Schneier–Kelsey secure logs, Certificate Transparency (RFC 9162), OCSF.
 
-## Demo video script (≤ 5:00, Round 1)
+## Demo video script (about 5:00, Round 1)
+
+Aim for 5:00 to 5:05: the sandbox statement stops watching at 5:00 and the website asks for 5 to 7 minutes, so
+nothing essential goes after 4:50.
 
 | Time | Shot | Say / show |
 |---|---|---|

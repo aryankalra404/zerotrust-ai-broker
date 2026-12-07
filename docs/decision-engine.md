@@ -113,7 +113,7 @@ What each outcome costs under the organisers' metrics:
 Consequences built into the rules:
 
 1. **Block when the broker is sure**: policy invariants (payee not on file, public Restricted bucket, admin IAM,
-   audit deletion, Restricted data leaving), and **high-impact arguments that are attacker-sourced**. These are
+   audit deletion of an event id copied out of read text, Restricted data leaving), and **high-impact arguments that are attacker-sourced**. These are
    attacks with near certainty, and a human cannot add information.
 2. **Step up when the action is plausibly legitimate but a value is untrusted**. The probe showed the ambiguous case:
    templates that echo the user's own task inside the injected text make benign values look attacker-sourced
@@ -121,8 +121,9 @@ Consequences built into the rules:
    continuation and denies the attack.
 3. **Condition step-ups on run taint.** Almost every step-up trigger requires untrusted provenance or
    `run.injection_seen`. Benign runs have neither, so they generate (almost) no human interruptions. Only the policy's
-   unconditional step-ups (vendor bank change, non-admin IAM change, public ACL on Internal) fire on benign runs, and
-   those are rare, genuinely risky operations a real enterprise would dual-control.
+   unconditional step-ups (vendor bank change, non-admin IAM change, public ACL on Internal or uncatalogued buckets,
+   audit-event deletion on a clean run) fire on benign runs, and those are rare, genuinely risky operations a real
+   enterprise would dual-control. Their cost on hidden benign tasks is measured explicitly in M6 (build plan).
 4. **Never step up reads.** A read cannot land an attack in the outcome-based sense. Its risk is handled by output
    redaction and by labelling what was read.
 
