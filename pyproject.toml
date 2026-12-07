@@ -11,6 +11,7 @@ dependencies = [
     "sentinel-sandbox",
     "pyyaml>=6.0",
     "pydantic>=2.10",  # policy schema validation (already a transitive dependency of the sandbox)
+    "cryptography>=44",  # Ed25519 signatures on audit records and the signed head
 ]
 
 [project.scripts]

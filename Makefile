@@ -14,6 +14,8 @@ help:
 
 setup: ## Install dependencies (broker + vendored sandbox)
 	uv sync
+	@# macOS can mark .pth files hidden; Python then skips them and console scripts (ztbroker-audit) fail.
+	@if [ "$$(uname)" = Darwin ]; then chflags nohidden .venv/lib/python*/site-packages/*.pth 2>/dev/null || true; fi
 
 test: ## Run unit tests
 	uv run pytest

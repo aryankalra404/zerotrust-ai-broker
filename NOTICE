@@ -24,6 +24,10 @@ PyYAML (policy files, tool-output parsing)
   Copyright (c) 2017-2021 Ingy döt Net, Copyright (c) 2006-2016 Kirill Simonov. MIT License.
   https://github.com/yaml/pyyaml
 
+cryptography (Ed25519 signatures for the audit log)
+  Copyright (c) Individual contributors. Dual-licensed Apache License 2.0 or BSD 3-Clause.
+  https://github.com/pyca/cryptography
+
 Further libraries, models and tools are credited here as they are added.
 
 AI-assisted development: parts of this codebase and documentation were written with the help of Claude

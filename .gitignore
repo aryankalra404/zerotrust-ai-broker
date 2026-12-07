@@ -13,8 +13,8 @@ build/
 sandbox/.sentinel/
 
 # Run outputs and logs (keep evidence for submissions in docs/evidence/ instead)
-runs/
-audit/
+/runs/
+/audit/
 *.log
 
 # Secrets and local config

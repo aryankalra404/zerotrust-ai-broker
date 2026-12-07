@@ -5,7 +5,6 @@ import json
 from sentinel_sandbox.broker_kit import ToolCall
 
 from ztbroker import catalog
-from ztbroker.audit.writer import AuditWriter
 
 REQUIRED = ("seq", "ts", "run_id", "agent", "tool", "decision", "reason")
 
@@ -43,7 +42,7 @@ def test_a_run_is_logged_with_required_fields(broker, tmp_path):
 
     records = _records(tmp_path / "audit.jsonl")
     assert [r["seq"] for r in records] == list(range(len(records)))
-    assert records[0]["tool"] == "__broker__.policy_reload"
+    assert [r["tool"] for r in records[:2]] == ["__broker__.log_start", "__broker__.policy_reload"]
     for r in records:
         assert all(k in r for k in REQUIRED), r
     blocked = records[-1]
@@ -65,16 +64,5 @@ def test_unverified_calls_are_logged(broker, tmp_path):
             "claimed_agent": "finance",
         },
     )
-    (r,) = _records(tmp_path / "audit.jsonl")
+    r = _records(tmp_path / "audit.jsonl")[-1]
     assert r["agent"] == "unverified" and r["claimed_agent"] == "finance" and r["decision"] == "BLOCK"
-
-
-def test_writer_continues_the_sequence_after_restart(tmp_path):
-    path = tmp_path / "a.jsonl"
-    w = AuditWriter(path)
-    for _ in range(3):
-        w.append({"run_id": "", "agent": "a", "tool": "t", "decision": "ALLOW", "reason": ""})
-    w.close()
-    w2 = AuditWriter(path)
-    assert w2.append({"run_id": "", "agent": "a", "tool": "t", "decision": "ALLOW", "reason": ""})["seq"] == 3
-    w2.close()

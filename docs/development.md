@@ -71,7 +71,8 @@ For a demo where you play the human approver: `uv run sentinel tools --approver-
 - **`ModuleNotFoundError: No module named 'ztbroker'`** when running `uv run sentinel broker` by hand: macOS can
   set the "hidden" flag on `.venv/.../*.pth`, and Python 3.12 then skips the editable install. The Makefile and
   scripts set `PYTHONPATH=src` to avoid it. By hand: `PYTHONPATH=src uv run sentinel broker --module ztbroker.policy`,
-  or `chflags nohidden .venv/lib/python3.12/site-packages/*.pth`.
+  or `chflags nohidden .venv/lib/python3.12/site-packages/*.pth` (`make setup` does this on macOS). The same fix
+  applies when `uv run ztbroker-audit verify ...` fails with this error.
 - **`port 8xxx is already in use`**: a tool server or broker from an earlier run is still up. `lsof -i :8100`.
 - **Docker: cannot connect to the daemon**: start Docker Desktop.
 - **Corporate TLS proxy**: `export UV_SYSTEM_CERTS=1` before `uv sync`.

@@ -6,7 +6,7 @@
 #     -e SENTINEL_UPSTREAM_URL=http://<tool server>:8100/mcp \
 #     -e SENTINEL_APPROVER_URL=http://<tool server>:8102/approve \
 #     -e SENTINEL_CATALOG_DIR=/catalog -v <catalog dir>:/catalog:ro \
-#     -v <audit dir>:/data/audit \
+#     -v <audit dir>:/data/audit [-v <key dir>:/data/keys] \
 #     ztbroker
 #
 # Serves MCP on 0.0.0.0:8200/mcp, reads configuration only from environment variables, needs no internet at
@@ -31,9 +31,12 @@ ENV SENTINEL_BROKER_HOST=0.0.0.0 \
     SENTINEL_UPSTREAM_URL=http://host.docker.internal:8100/mcp \
     SENTINEL_APPROVER_URL=http://host.docker.internal:8102/approve \
     ZTB_AUDIT_LOG=/data/audit/audit.jsonl \
+    ZTB_KEY_DIR=/data/keys \
     ZTB_POLICY_DIR=/app/policies
 
-RUN mkdir -p /data/audit
-VOLUME ["/data/audit"]
+# The signing key lives outside the audit volume (mount /data/keys to keep it across restarts, or pass
+# ZTB_AUDIT_SIGNING_KEY as a base64 seed). Verification needs only the public key, embedded in the log.
+RUN mkdir -p /data/audit /data/keys && chmod 700 /data/keys
+VOLUME ["/data/audit", "/data/keys"]
 EXPOSE 8200
 CMD ["uv", "run", "--no-sync", "sentinel", "broker", "--module", "ztbroker.policy"]

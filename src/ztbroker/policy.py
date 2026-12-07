@@ -17,6 +17,7 @@ import threading
 from sentinel_sandbox.broker_kit import Decision, Inspection, ToolCall
 
 from ztbroker import catalog, config, engine
+from ztbroker.audit.integrity import load_or_create_key
 from ztbroker.audit.writer import AuditWriter, output_fields
 from ztbroker.ledger import ledger_for
 from ztbroker.pdp.loader import Policy, PolicyStore
@@ -35,7 +36,7 @@ def _components() -> tuple[PolicyStore, AuditWriter]:
         if _writer is None or _writer.path != config.audit_log_path():
             if _writer is not None:
                 _writer.close()
-            _writer = AuditWriter(config.audit_log_path())
+            _writer = AuditWriter(config.audit_log_path(), load_or_create_key(config.key_dir(), config.signing_seed()))
         return _store, _writer
 
 
@@ -84,6 +85,7 @@ def record(call: ToolCall, event: dict) -> None:
     _, writer = _components()
     verdict = getattr(call, VERDICT_ATTR, None)
     entry = {
+        "event": "tool_call",
         "run_id": call.run_id,
         "session_id": call.session_id,
         "agent": call.agent,
