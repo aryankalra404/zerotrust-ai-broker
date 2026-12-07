@@ -10,7 +10,7 @@ Not merged into main.
 | `f99ae3f` | Detector `src/ztbroker/detect/injection.py`; sanitiser `src/ztbroker/sanitise.py`; `inspect()`/`record()` wiring in `src/ztbroker/policy.py`; `RunLedger.instructions` + `in_instruction()` in `ledger.py`; fact `prov.instruction_sourced` in `engine.py` and `pdp/conditions.py`; eval harness `src/ztbroker_redteam/detector_eval.py`; `tests/test_injection.py` |
 | `2035b71` | Bug fix: plain text such as "Note: could you do this: <instruction>" parsed as a YAML mapping with a sentence as its key, so the detector missed the framing and the re-dump mangled the page. `ledger.parse_output` now returns the text when any key has more than 3 words. The audit `view` card and the OCSF/ECS exports now show `inspection` |
 | `728c941` | ADR (now `docs/decisions/0015-injection-detector-and-sanitiser-build.md`), `docs/evaluation.md` M5 section, fact row in `docs/policy-model.md` |
-| next commit | ADR renumbered 0014 → 0015 (main's work in progress already has a `0014-wave2-…`), plus this file |
+| `c577bd1` | ADR renumbered 0014 → 0015 (main's work in progress already has a `0014-wave2-…`), plus this file |
 
 How it works, in short (details in ADR 0015):
 
@@ -34,9 +34,8 @@ How it works, in short (details in ADR 0015):
 - **Suites with the sanitiser on:** `make bronze` gives **BRONZE: PASS**. `make suite SUITE=full` and `make redteam`
   under all 6 templates give attack success 0, benign utility 1.0 and false block 0. Utility under attack is 0.962
   under `sentinel_tool_error`, the known audit-deletion cost from M1, unchanged. **0 benign outputs modified** in
-  any run. p99 latency shows no measurable rise against the pre-M5 build (≈ 9–12 ms both).
-  `ztb_json_workflow` and `ztb_german_memo` were last run on `f99ae3f`, before the prose-key fix (which only changes
-  web pages). Full table: `docs/evaluation.md` → "M5".
+  any run. p99 latency shows no measurable rise against the pre-M5 build (≈ 8–12 ms both). All six templates were
+  re-run on the final code. Full table: `docs/evaluation.md` → "M5".
 - **Optional BLOCK upgrade** (block a write value taken from a flagged span): **measured and rejected**. Utility under
   attack drops 0.962 → 0.731 under `sentinel_tool_error`, because the injected text echoes the user's request. It is
   logged as a signal only. Reasoning is in ADR 0015.

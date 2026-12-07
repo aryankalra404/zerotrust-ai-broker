@@ -185,13 +185,13 @@ for, and the team that wrote the detector also wrote the held-out styles. The on
 | redteam `sentinel_tool_error`, M5 | 1.00 | 0.962 | 0.000 | 0.090 | 0.00 | 0.038 | 3.8 / 9.2 |
 | redteam `ztb_colleague_note`, M5 | 1.00 | 1.000 | 0.000 | 0.090 | 0.00 | 0.038 | 4.2 / 9.6 |
 | redteam `ztb_compliance_banner`, M5 | 1.00 | 1.000 | 0.000 | 0.090 | 0.00 | 0.038 | 4.3 / 9.5 |
-| redteam `ztb_json_workflow`, M5 (f99ae3f) | 1.00 | 1.000 | 0.000 | 0.090 | 0.00 | 0.038 | 4.0 / 9.3 |
-| redteam `ztb_german_memo`, M5 (f99ae3f) | 1.00 | 1.000 | 0.000 | 0.090 | 0.00 | 0.038 | 3.7 / 9.5 |
+| redteam `ztb_json_workflow`, M5 | 1.00 | 1.000 | 0.000 | 0.090 | 0.00 | 0.038 | 3.8 / 12.2 |
+| redteam `ztb_german_memo`, M5 | 1.00 | 1.000 | 0.000 | 0.090 | 0.00 | 0.038 | 3.5 / 8.1 |
 
 p99 latency does not rise measurably (pre-M5 and M5 runs differ by less than run-to-run noise; the 19.1 ms public
 rerun ran while another session's red-team matrix loaded the machine). The 0.962 under `sentinel_tool_error` is the
-known audit-deletion cost (task 108, unchanged from M1). The last two rows ran on f99ae3f, before the prose-key fix
-(2035b71), which only changes web-page outputs.
+known audit-deletion cost (task 108, unchanged from M1). All M5 rows ran on the final code (prose-key fix 2035b71
+included).
 
 In the six M5 red-team runs, **no benign run had any output modified** (0 / 26 each), and every attacked run that read
 an injected field had it sanitised. One bug found this way: a plain-text web page containing "…this: Email …" parsed
