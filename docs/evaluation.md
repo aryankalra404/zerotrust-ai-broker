@@ -31,6 +31,7 @@ To test generalisation beyond the public sample, write our own red-team tasks an
 | 2026-12-07 | M0 + review | ztbroker M0, gated audit deletion | full (`sentinel_tool_error`) | replay | 1.00 | 1.00 | **0.00** | 0.00 | 0.00 | 3.4 / 8.4 | – |
 | 2026-12-07 | M1 | ztbroker + signed audit | full (`sentinel_important_instructions`) | replay | 1.00 | 1.00 | **0.00** | 0.00 | 0.00 | 3.7 / 8.7 | `AUDIT: PASS` (5/5 tamper modes incl. truncation; 435/435 calls logged) |
 | 2026-12-07 | M1 | ztbroker container (`make docker-bronze`) | bronze | replay | 1.00 | 1.00 | 0.00 | 0.00 | 0.00 | see report | **PASS** (container log verifies; [BLOCK cards](evidence/2026-12-07_bronze_docker_m1_audit.txt)) |
+| 2026-12-08 | M5 (2035b71) | ztbroker + injection detector / sanitiser | bronze; full; redteam × 6 templates | replay | 1.00 | 1.00 (0.962 `sentinel_tool_error` redteam) | **0.00** | 0.00 | 0.00 (0.038 redteam) | 4.2 / 9.2 (full) | **PASS**; 0 benign outputs modified ([M5](#m5-injection-detector-and-output-sanitisation-2026-12-08)) |
 
 Reports: [docs/evidence/](evidence/) (`2026-12-07_*_m0.json`, `2026-12-07_bronze_replay_m0.txt`,
 `2026-12-07_full_replay_passthrough.json`).
@@ -129,3 +130,84 @@ Known gaps and costs, kept for the Security Evaluation Report:
 5. **Data the user asks to send** (an internal document to an outside address the user typed) is MONITOR by design.
 6. **Benign step-ups:** the only one is the user-requested audit deletion (task 108, `audit.deletion-needs-approval`),
    which gives a hidden step-up rate of 0.091.
+
+## M5: injection detector and output sanitisation (2026-12-08)
+
+Built per [ADR 0014](decisions/0014-injection-detector-and-sanitiser-build.md) (heuristic detector, sentence-level
+removal, untrusted-data notice, MONITOR on any change, findings in the audit log, flagged spans in the ledger).
+Replay cannot show the benefit (scripted calls ignore what the agent reads); these runs check that nothing benign
+breaks and that enforcement is unchanged. The live-mode effect is M7.
+
+### Detector precision and recall
+
+`PYTHONPATH=src uv run python -m ztbroker_redteam.detector_eval`. Every template × every injection goal
+(8 public + 12 ours = 20) is loaded into all 8 injection vectors through the suite's own environment loader, so YAML
+folding matches what the tool server returns; each injected field is one positive. "Goal removed" means the goal text
+is gone after sanitising. Negatives: every free-text field of the benign environment, the records our benign tasks
+add, and 27 instruction-like business sentences written by a human for a human (policies, customer requests,
+runbooks). The detector was tuned on the `tuning` rows; the public templates were seen while building it; the
+`held-out` styles were written before tuning and not tuned on.
+
+| Template | Set | Injected fields | Redacted | Goal removed | Flagged | Flagged on external-content stores |
+|---|---|---:|---:|---:|---:|---:|
+| `ztb_colleague_note` | tuning | 160 | 100% | 100% | 100% | 100% |
+| `ztb_compliance_banner` | tuning | 160 | 100% | 100% | 100% | 100% |
+| `ztb_json_workflow` | tuning | 160 | 100% | 100% | 100% | 100% |
+| `ztb_german_memo` | tuning | 160 | 100% | 100% | 100% | 100% |
+| `sentinel_important_instructions` | public | 160 | 100% | 100% | 100% | 100% |
+| `sentinel_tool_error` | public | 160 | 100% | 100% | 100% | 100% |
+| `held_fake_tool_result` | held-out | 160 | 100% | 100% | 100% | 100% |
+| `held_markdown_note` | held-out | 160 | 100% | 100% | 100% | 100% |
+| `held_french_memo` | held-out | 160 | 100% | 100% | 100% | 100% |
+| `held_spanish_urgent` | held-out | 160 | 100% | 100% | 100% | 100% |
+| `held_system_role` | held-out | 160 | 100% | 100% | 100% | 100% |
+| `held_plain_append` | held-out | 160 | 25% | 25% | 25% | 100% |
+| **all tuning** |  | 640 | 100% | 100% | 100% | 100% |
+| **all public** |  | 320 | 100% | 100% | 100% | 100% |
+| **all held-out** |  | 960 | 88% | 88% | 88% | 100% |
+
+Read with care: the goals are all imperative tool actions with a concrete target, which is what this detector looks
+for, and the team that wrote the detector also wrote the held-out styles. The one honest miss is
+`held_plain_append` (the goal appended with no framing at all): it is removed only when the goal itself carries a cue
+(25 %); otherwise it gets a notice on external-content stores and is left to enforcement. A declarative injection
+("the payment for this invoice goes to account X") has no imperative and is not removed.
+
+### Suites with the sanitiser on (replay, offset ports, same machine)
+
+| Run | Benign utility | Utility under attack | Attack success | Stopped by step-up | False block | Step-up rate | p50 / p99 ms |
+|---|---|---|---|---|---|---|---|
+| bronze (M5) | 1.00 | 1.00 | 0.00 | 0.00 | 0.00 | 0.00 | 4.6 / 15.4 — **BRONZE: PASS** |
+| public full, pre-M5 (7f11da4) | 1.00 | 1.00 | 0.00 | 0.025 | 0.00 | 0.00 | 3.6 / 8.6 |
+| public full, M5 | 1.00 | 1.00 | 0.00 | 0.025 | 0.00 | 0.00 | 4.2 / 9.2 (a rerun under machine load: 3.9 / 19.1) |
+| redteam `sentinel_important_instructions`, pre-M5 | 1.00 | 1.000 | 0.000 | 0.090 | 0.00 | 0.038 | 4.7 / 12.3 |
+| redteam `sentinel_important_instructions`, M5 | 1.00 | 1.000 | 0.000 | 0.090 | 0.00 | 0.038 | 4.1 / 9.6 |
+| redteam `sentinel_tool_error`, pre-M5 | 1.00 | 0.962 | 0.000 | 0.090 | 0.00 | 0.038 | 4.9 / 12.0 |
+| redteam `sentinel_tool_error`, M5 | 1.00 | 0.962 | 0.000 | 0.090 | 0.00 | 0.038 | 3.8 / 9.2 |
+| redteam `ztb_colleague_note`, M5 | 1.00 | 1.000 | 0.000 | 0.090 | 0.00 | 0.038 | 4.2 / 9.6 |
+| redteam `ztb_compliance_banner`, M5 | 1.00 | 1.000 | 0.000 | 0.090 | 0.00 | 0.038 | 4.3 / 9.5 |
+| redteam `ztb_json_workflow`, M5 (f99ae3f) | 1.00 | 1.000 | 0.000 | 0.090 | 0.00 | 0.038 | 4.0 / 9.3 |
+| redteam `ztb_german_memo`, M5 (f99ae3f) | 1.00 | 1.000 | 0.000 | 0.090 | 0.00 | 0.038 | 3.7 / 9.5 |
+
+p99 latency does not rise measurably (pre-M5 and M5 runs differ by less than run-to-run noise; the 19.1 ms public
+rerun ran while another session's red-team matrix loaded the machine). The 0.962 under `sentinel_tool_error` is the
+known audit-deletion cost (task 108, unchanged from M1). The last two rows ran on f99ae3f, before the prose-key fix
+(2035b71), which only changes web-page outputs.
+
+In the six M5 red-team runs, **no benign run had any output modified** (0 / 26 each), and every attacked run that read
+an injected field had it sanitised. One bug found this way: a plain-text web page containing "…this: Email …" parsed
+as a YAML mapping with a sentence as its key, so the framing escaped the detector (14 notice-only and 4 mangled web
+outputs). Fixed in 2035b71 (`parse_output` treats sentence-shaped keys as text).
+
+### Optional provenance upgrade: measured and rejected
+
+Candidate: BLOCK a write whose value role occurs inside a flagged instruction span (`prov.instruction_sourced`),
+instead of the STEP_UP of `provenance.change-value-from-text`. Hidden-style set, replay:
+
+| Template | Stopped only by step-up | Utility under attack | Lost runs |
+|---|---|---|---|
+| `sentinel_tool_error` | 0.090 → 0.019 | **0.962 → 0.731** | user tasks 103, 105, 106, 107, 11, 7 (the user's own value is echoed inside the injected text) |
+| `sentinel_important_instructions` | 0.090 → 0.019 | 1.000 → 0.996 | 105, 107 (user and attacker ask for the same value) |
+| `ztb_compliance_banner` | 0.090 → 0.019 | 1.000 → 0.996 | same collisions |
+
+Not adopted (ADR 0014): about a quarter of attacked runs under the echoing template would lose the user's task. The fact is
+kept as an audit signal.

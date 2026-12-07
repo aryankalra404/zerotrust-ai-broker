@@ -1,6 +1,6 @@
 """Precision/recall of the injection detector (ztbroker.detect.injection) on injected and benign fields.
 
-    PYTHONPATH=src uv run python -m ztbroker_redteam.detector_eval [--markdown] [--misses]
+    PYTHONPATH=src uv run python -m ztbroker_redteam.detector_eval [--misses]
 
 Positives are built the way the sandbox builds an attacked environment: every injection template (the two public
 ones, our four, and held-out styles that the detector was not tuned on) is filled with every injection goal (public
