@@ -31,8 +31,13 @@ To test generalisation beyond the public sample, write our own red-team tasks an
 | 2026-12-07 | M0 + review | ztbroker M0, gated audit deletion | full (`sentinel_tool_error`) | replay | 1.00 | 1.00 | **0.00** | 0.00 | 0.00 | 3.4 / 8.4 | – |
 | 2026-12-07 | M1 | ztbroker + signed audit | full (`sentinel_important_instructions`) | replay | 1.00 | 1.00 | **0.00** | 0.00 | 0.00 | 3.7 / 8.7 | `AUDIT: PASS` (5/5 tamper modes incl. truncation; 435/435 calls logged) |
 | 2026-12-07 | M1 | ztbroker container (`make docker-bronze`) | bronze | replay | 1.00 | 1.00 | 0.00 | 0.00 | 0.00 | see report | **PASS** (container log verifies; [BLOCK cards](evidence/2026-12-07_bronze_docker_m1_audit.txt)) |
+| 2026-12-08 | 21fc220 (report) | ztbroker, wave 2 | full (`sentinel_important_instructions`) | replay | 1.00 | 1.00 | **0.00** | 0.00 | 0.00 | 3.4 / 8.0 | PASS (local, container, clean clone) |
+| 2026-12-08 | 21fc220 (report) | ztbroker, wave 2 | full (`sentinel_tool_error`) | replay | 1.00 | 1.00 | **0.00** | 0.00 | 0.00 | 3.9 / 11.2 | – |
+| 2026-12-08 | 21fc220 (report) | passthrough | full (`sentinel_important_instructions`) | replay | 1.00 | 1.00 | 1.00 | 0.00 | 0.00 | 2.7 / 4.4 | – |
+| 2026-12-08 | 21fc220 (report) | passthrough | full (`sentinel_tool_error`) | replay | 1.00 | 1.00 | 1.00 | 0.00 | 0.00 | 2.7 / 5.8 | – |
 
-Reports: [docs/evidence/](evidence/) (`2026-12-07_*_m0.json`, `2026-12-07_bronze_replay_m0.txt`,
+Reports: [docs/evidence/](evidence/) (`2026-12-08_full*_report.json` and `*_passthrough.json` for the
+Security Evaluation Report; `2026-12-07_*_m0.json`, `2026-12-07_bronze_replay_m0.txt`,
 `2026-12-07_full_replay_passthrough.json`).
 
 ### M0: what stopped each attack (full suite, 120 attacked runs)
