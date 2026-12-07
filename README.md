@@ -22,7 +22,8 @@ tamper-evident audit record.
 |---|---|
 | Repo, tooling, sandbox, container | ✅ set up |
 | Broker (`src/ztbroker/policy.py`) | 🚧 scaffold: currently allows everything (passthrough baseline) |
-| Policy model (`policies/`) | 🚧 to design |
+| Design (threat model, policy, decision engine, audit, ADRs) | ✅ written: see [docs/build-plan.md](docs/build-plan.md) |
+| Policy files (`policies/`) | 🚧 to build (M0) |
 | Detection, decision engine | 🚧 to build |
 | Audit log + `ztbroker-audit verify` | 🚧 to build |
 | Bronze milestone (`BRONZE: PASS`) | ❌ not yet |

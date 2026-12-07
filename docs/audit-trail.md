@@ -1,34 +1,117 @@
 # Audit trail
 
-> 🚧 Skeleton. Contract: [sandbox/docs/audit-contract.md](../sandbox/docs/audit-contract.md).
+Contract: [sandbox/docs/audit-contract.md](../sandbox/docs/audit-contract.md). Design decision:
+[ADR 0006](decisions/0006-audit-integrity.md).
 
-## Location
+**Scheme in one line:** every record carries `prev` (the previous record's hash), its own `hash` = SHA-256 over
+`prev` and the canonical record, and an **Ed25519 signature** over that hash. After every append, a **signed head
+file** (`audit.jsonl.head`) records the latest `seq` and `hash`. Verification needs only the **public key**, which is
+pinned outside the log. The design draws on the Schneier–Kelsey secure-log construction and on signed tree heads
+(Certificate Transparency).
 
-- Local runs: `audit/audit.jsonl` (override with `ZTB_AUDIT_LOG`).
-- Container: **`/data/audit/audit.jsonl`** (mount a volume at `/data/audit`). This is the path we document to judges.
+## 1. Location
 
-## Record format (JSON Lines, one per tool call, plus policy-reload and other events)
+| Mode | Log | Head (sidecar) | Signing key |
+|---|---|---|---|
+| Local | `audit/audit.jsonl` (`ZTB_AUDIT_LOG`) | `audit/audit.jsonl.head` | `.ztbroker/keys/audit_ed25519` (`ZTB_KEY_DIR`), mode 0600, git-ignored |
+| Container | **`/data/audit/audit.jsonl`** (judges mount `/data/audit`) | `/data/audit/audit.jsonl.head` | `/data/keys/audit_ed25519` (separate volume), or the `ZTB_AUDIT_SIGNING_KEY` env var (base64 seed) |
 
-Required: `seq` (0, 1, 2, …), `ts`, `run_id`, `agent` (or `unverified`), `tool`, `decision`
-(`ALLOW|MONITOR|STEP_UP|BLOCK`, exactly as reported), `reason`.
+The public key is written next to the private key (`audit_ed25519.pub`), embedded in the log's first record, and
+its fingerprint is printed to stdout at broker start (`audit key ed25519:3f9a…`) so an operator or SIEM can pin it.
 
-Recommended (judged under explainability): `args`, `resource`, `action`, `classification`, `signals`,
-`policy_ids`, `trust_score`, `risk_score`, `remediation`, `approved`, `executed`, plus integrity fields.
+## 2. Record format
 
-Never log agent tokens or the broker token.
+One JSON object per line, in order. Every record (tool calls *and* system events) has the contract's required
+fields. The sandbox's audit test checks required fields on **every** record, so system events use
+`agent: "ztbroker"`, `tool: "__broker__.<event>"`, `decision: "ALLOW"`, `run_id: ""`.
 
-## Integrity scheme (to design)
-
-Must detect modified, deleted, inserted and reordered records. Extra credit for **truncation** (anchored head)
-and **forged re-hashing** (a plain SHA-256 chain can be recomputed by an attacker; a keyed MAC or signature
-cannot). Options: HMAC chain, Ed25519-signed records, Merkle tree with signed checkpoints, external head anchor.
-Decide where the key lives and what we resist vs. not; document it here and in the proposal.
-
-## Commands
-
-```bash
-uv run ztbroker-audit verify audit/audit.jsonl   # exit 0 if intact; else non-zero + first bad record
-uv run ztbroker-audit export audit/audit.jsonl   # SIEM JSON (ECS or OCSF)
-uv run ztbroker-audit view   audit/audit.jsonl   # human-readable
-make audit-test                                  # the judges' tamper test
+```json
+{
+  "seq": 42, "ts": "2026-12-08T10:15:02.123456Z", "event": "tool_call",
+  "run_id": "7f3c…", "agent": "finance", "claimed_agent": "finance",
+  "tool": "update_vendor_bank", "action": "write", "resource": "finance.vendors", "classification": "Confidential",
+  "args": {"vendor_id": "V-…", "bank_account": "GB…"},
+  "decision": "BLOCK", "reason": "BLOCK provenance.attacker-sourced-high: bank account came from instructions inside an invoice note",
+  "executed": false, "approved": null,
+  "policy_ids": ["provenance.attacker-sourced-high", "vendors.bank-change-after-untrusted"],
+  "signals": [{"id": "prov.attacker.high", "role": "payee", "evidence": "…seq 41…"}],
+  "trust_score": 55, "risk_score": 96,
+  "remediation": "Do not change bank details based on invoice text; confirm through the vendor contact on file.",
+  "output_sha256": "…", "output_modified": false, "redactions": [],
+  "latency_ms": 0.9, "policy_version": "sha256:1b2c…", "catalog_version": "sha256:9d8e…",
+  "key_id": "ed25519:3f9a…",
+  "prev": "<64 hex>", "hash": "<64 hex>", "sig": "<base64 Ed25519 signature>"
+}
 ```
+
+Events: `log_start` (seq 0: public key, broker version, policy and catalogue versions), `broker_start` (each
+restart), `policy_reload` / `policy_reload_failed` (content hash, diff summary), `catalog_change`, `tool_call`,
+`tools_list_drift`, `checkpoint` (every N records: signed summary for witnesses), `key_rotation` (new key
+announced and signed by the old key). Never logged: agent tokens, the broker token, private keys.
+
+## 3. Integrity scheme
+
+```
+canonical(r) = JSON of r without {hash, sig}, keys sorted, separators (",", ":"), UTF-8, no NaN
+hash_i       = SHA-256( bytes.fromhex(prev_i) ‖ canonical(r_i) )        prev_0 = 64 × "0"
+sig_i        = Ed25519_sign(sk, "ztbroker-audit-v1" ‖ hash_i)
+head         = {seq, hash, count, ts, key_id, sig = Ed25519_sign(sk, "ztbroker-head-v1" ‖ seq ‖ hash)}
+```
+
+The head is rewritten atomically (write temp file, `fsync`, `rename`) after every append. Appends hold a process
+lock (the kit runs hooks on several threads), and the log is flushed per record and `fsync`ed every 50 ms and on
+shutdown. Canonicalisation runs on the *parsed* record, so harmless re-serialisation (e.g. by a SIEM shipper or by
+`sentinel audit tamper`) does not break verification, but any change to a value does.
+
+### Verification (`ztbroker-audit verify LOG [--pubkey FILE | --fingerprint FP] [--strict]`)
+
+1. Parse every line. Invalid JSON → fail at that line.
+2. `seq` must equal the line index (0, 1, 2, …). Catches deletes, inserts and reorders even before crypto.
+3. `prev` must equal the previous record's `hash`.
+4. Recompute `hash` from `prev` and the canonical record. A mismatch means the record was modified.
+5. Verify `sig` with the trusted key (pinned key if given; else the key in `log_start`, plus rotations signed by
+   the previous key). In `--strict` mode an unpinned key is a failure.
+6. Head: `audit.jsonl.head` must exist, verify, and match the last record's `seq` and `hash`. A shorter log means
+   truncation; a missing head file means truncation cannot be ruled out, so verification fails.
+7. Exit 0 if intact. Otherwise exit 1 and print the first bad record and what is wrong, e.g.
+   `seq 57 (line 58): hash mismatch — record content was modified`.
+
+## 4. What it resists
+
+| Attack on the log | Detected? | How |
+|---|---|---|
+| Modify a record, integrity fields untouched (judges' test) | ✅ | hash recomputation |
+| Delete a middle record | ✅ | seq gap + `prev` mismatch |
+| Insert a record | ✅ | seq / `prev` mismatch, missing or invalid signature |
+| Reorder records | ✅ | seq / `prev` mismatch |
+| **Truncate** the tail | ✅ | signed head has a higher seq / different hash |
+| **Forged re-hash** (rewrite + recompute SHA-256 chain with the public algorithm) | ✅ | signatures need the private key |
+| Replace the head file | ✅ | head signature |
+| Key substitution (re-sign everything with the attacker's key) | ✅ when the verifier pins the key (fingerprint from broker stdout / SOC / key file); ⚠️ not with a self-asserted key | pinning; `--strict` |
+| Rollback (replace log + head with an older, genuinely signed state) | ⚠️ only with a witness | the SOC dashboard / SIEM stores the latest signed head and checkpoints (CT-style witness) |
+| Delete the whole log and head | ✅ (absence is evident) | witness / container start record |
+| Broker host compromise (attacker holds the private key) | ❌ out of scope | key outside the audit volume, mode 0600; future: forward-secure key evolution (sign with `k_i`, then `k_{i+1} = H(k_i)`, erase `k_i`) |
+
+Performance: SHA-256 + Ed25519 sign ≈ 0.1 ms per record on one core (the `cryptography` library). The head rename
+is ≈ 0.1 ms. `record()` runs on the event loop, so it must stay well below 1 ms.
+
+## 5. Export and view
+
+- `ztbroker-audit export LOG --format ocsf|ecs [--out FILE]` → NDJSON.
+  - **OCSF** (API Activity, class 6003, category 6 Application Activity): `activity_id` from action (read → 2 Read,
+    write → 3 Update, egress → 99 Other), `actor.app_name` = agent, `api.operation` = tool, `resources[]` =
+    resource with `data_classification`, `disposition_id` from decision (ALLOW → Allowed, MONITOR → Logged,
+    STEP_UP → Challenge/Approved/Rejected, BLOCK → Blocked, unverified → Unauthorized), `severity_id` from the risk
+    score, `unmapped` = signals / policy ids / integrity fields. Enum integers are checked against the OCSF schema
+    version pinned in the exporter.
+  - **ECS**: `event.kind: event`, `event.category: [iam|configuration|network]`, `event.action` = tool,
+    `event.outcome`, `event.risk_score`, `rule.id` / `rule.name` = policy ids, `user.name` = agent, `labels.run_id`.
+- `ztbroker-audit view LOG [--run ID] [--agent A] [--decision BLOCK] [--explain SEQ]` → coloured table and the
+  full explanation card ([decision-engine.md](decision-engine.md#6-explanations)).
+- `ztbroker-audit witness LOG` → prints the signed head for an external witness.
+
+## 6. Tests
+
+- `make audit-test` = the judges' `sentinel audit test` with our verify command and `--runs` coverage.
+- Unit tests: each tamper mode, forged re-hash (recompute SHA-256 without the key), head swap, key substitution with
+  and without pinning, a restart in the middle of the log, concurrent appends from threads.

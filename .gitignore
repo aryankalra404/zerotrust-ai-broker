@@ -27,3 +27,6 @@ audit/
 .DS_Store
 .idea/
 .vscode/
+
+# Audit signing keys (docs/audit-trail.md): never commit
+.ztbroker/

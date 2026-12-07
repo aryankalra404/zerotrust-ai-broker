@@ -4,13 +4,16 @@
 |---|---|---|
 | [competition.md](competition.md) | Rounds, scoring weights, deliverables, rules, deadlines | ✅ reference |
 | [sandbox.md](sandbox.md) | The Sentinel Sandbox: agents, tools, resources, contracts, scoring gotchas | ✅ reference |
-| [architecture.md](architecture.md) | Broker design, trust boundaries, data flows, diagram | 🚧 draft |
-| [threat-model.md](threat-model.md) | Threats mapped to OWASP LLM / Agentic / MITRE ATLAS | 🚧 skeleton |
-| [policy-model.md](policy-model.md) | Per-agent least-privilege policy and its format | 🚧 skeleton |
-| [decision-engine.md](decision-engine.md) | Signals, trust and risk scores, how they combine into a decision | 🚧 skeleton |
-| [audit-trail.md](audit-trail.md) | Log format, integrity scheme, verify / export / view commands | 🚧 skeleton |
-| [failure-modes.md](failure-modes.md) | Fail-open / fail-closed per tool, with justification | 🚧 skeleton |
-| [evaluation.md](evaluation.md) | How we benchmark, and the results | 🚧 baseline only |
+| [architecture.md](architecture.md) | Final broker design, trust boundaries, data flows, diagram | ✅ design |
+| [threat-model.md](threat-model.md) | Threat register mapped to OWASP LLM 2026, OWASP Agentic 2026, MITRE ATLAS v2026.07 | ✅ design |
+| [policy-model.md](policy-model.md) | Policy format, per-agent least privilege, rules, defaults, runtime changes | ✅ design |
+| [decision-engine.md](decision-engine.md) | Signals, trust and risk scores, thresholds, STEP_UP vs BLOCK, explanations | ✅ design |
+| [audit-trail.md](audit-trail.md) | Log format, signed hash chain + anchored head, verify / export / view | ✅ design |
+| [failure-modes.md](failure-modes.md) | Fail-open / fail-closed per tool and component, with justification | ✅ design |
+| [evaluation.md](evaluation.md) | How we benchmark, and the results | 🚧 baseline + design probe |
+| [references.md](references.md) | Research and standards the design cites | ✅ |
+| [build-plan.md](build-plan.md) | Ordered, time-boxed milestones (Bronze first) and the red-team plan | ✅ plan |
+| [proposal-outline.md](proposal-outline.md) | 5-page Technical Proposal structure and the demo video script | ✅ plan |
 | [development.md](development.md) | Setup, running, testing, workflow, troubleshooting | ✅ |
 | [submission-checklist.md](submission-checklist.md) | Everything each round's Drive folder must contain | ✅ |
 | [decisions/](decisions/) | Architecture decision records (ADRs) | ongoing |
