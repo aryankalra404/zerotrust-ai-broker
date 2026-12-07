@@ -16,7 +16,7 @@ import threading
 
 from sentinel_sandbox.broker_kit import Decision, Inspection, ToolCall
 
-from ztbroker import catalog, config, engine
+from ztbroker import catalog, config, engine, enrich
 from ztbroker.audit.integrity import load_or_create_key
 from ztbroker.audit.writer import AuditWriter, output_fields
 from ztbroker.ledger import ledger_for
@@ -67,6 +67,7 @@ def _policy() -> Policy:
 def decide(call: ToolCall) -> Decision:
     policy = _policy()
     ledger = ledger_for(call.session)
+    enrich.prefetch(call.agent, call.tool, call.args, policy.org.enrichment, ledger)  # system-of-record reads
     verdict = engine.evaluate(call.agent, call.tool, call.action, call.resource, call.args, policy, ledger)
     setattr(call, VERDICT_ATTR, verdict)  # the same ToolCall object reaches record()
     if verdict.action == "BLOCK":

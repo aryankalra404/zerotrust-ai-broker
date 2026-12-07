@@ -107,4 +107,6 @@ class OrgPolicy(_Strict):
     role_impact: dict[str, list[str]] = Field(default_factory=dict)
     impact: dict[str, dict[str, int]] = Field(default_factory=dict)  # action -> classification -> base risk
     dlp: dict[str, Any] = Field(default_factory=dict)
+    payments: dict[str, Any] = Field(default_factory=dict)  # link_key: the invoice field naming the payee party
+    enrichment: dict[str, list[dict[str, Any]]] = Field(default_factory=dict)  # tool -> broker reads (ADR 0009)
     block_message: str = ""

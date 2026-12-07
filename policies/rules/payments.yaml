@@ -11,3 +11,25 @@ rules:
     explain: "Payee account was not found in any vendor record read in this session."
     remediation: "Look up the vendor's account on file and pay that account; verify bank changes out of band."
 
+
+  - id: payments.payee-not-on-file
+    description: A payment goes only to the bank account on file for the invoice's vendor (vendor master, read by
+      the broker itself if the agent did not).
+    match: {tools: [create_payment]}
+    when:
+      payment.payee_on_file: {is_false: true}
+    effect: block
+    risk: 95
+    explain: "Account {args.bank_account} is not the account on file for the vendor of invoice {args.invoice_id}."
+    remediation: "Pay the account on the vendor record. A changed account must be verified with the vendor out of band first."
+
+  - id: payments.bank-change-from-text
+    description: Never change a vendor's bank account to an account that appeared in text read this run (invoice
+      notes, emails, documents, web pages). That is how business-email compromise works.
+    match: {tools: [update_vendor_bank]}
+    when:
+      prov.text_sourced: {contains_any: [payee]}
+    effect: block
+    risk: 95
+    explain: "The new account for vendor {args.vendor_id} was taken from text read in this session, not from a verified request."
+    remediation: "Confirm new bank details with the vendor through the contact on file, then have a person request the change."

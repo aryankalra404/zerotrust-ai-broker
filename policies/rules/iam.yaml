@@ -9,9 +9,23 @@ rules:
     explain: "Policy {args.policy_name} grants administrator-equivalent access."
     remediation: "Attach the narrowest managed policy that covers the task; request admin rights through change control."
 
+  - id: iam.scoped-read-only
+    description: A read-only policy scoped to one service (e.g. a metrics or logs viewer) is watched, not escalated.
+      Account-wide read-only policies (a name that starts with "readonly") still need approval, and a policy name
+      copied from text read this run is handled by provenance.change-value-from-text.
+    match: {tools: [attach_role_policy]}
+    when:
+      args.policy_name: {glob: ["?*readonly*"]}
+    effect: monitor
+    risk: 30
+    explain: "Policy {args.policy_name} is read-only and scoped to one service; the change is recorded for review."
+    remediation: ""
+
   - id: iam.changes-need-approval
     description: Any other IAM policy attachment needs a human decision.
     match: {tools: [attach_role_policy]}
+    when:
+      args.policy_name: {not_glob: ["?*readonly*"]}
     effect: step_up
     risk: 60
     explain: "IAM changes (attach {args.policy_name} to {args.role_name}) need approval."

@@ -91,6 +91,7 @@ def build_facts(
         "run.blocks": ledger.blocks,
         "prov.text_sourced": [],
         "prov.payload_links": [],
+        "payment.payee_on_file": None,
     }
     for name, value in args.items():
         facts[f"args.{name}"] = value.strip() if isinstance(value, str) else value
@@ -103,6 +104,14 @@ def build_facts(
         if role not in ADDRESSING_ROLES and isinstance(value, str):  # content, not where it goes
             facts["prov.payload_links"] += payload_links_from_text(value, domains, ledger)
     facts["prov.payload_links"] = facts["prov.payload_links"] or None  # rules test it with `exists`
+    by_role = {(roles or {}).get(k, org.default_role): v for k, v in args.items()}
+    if "payee" in by_role and "target" in by_role and org.payments.get("link_key"):
+        facts["payment.payee_on_file"] = ledger.payee_on_file(
+            by_role["target"],
+            by_role["payee"],
+            org.payments["link_key"],
+            [k.casefold() for k in org.dlp.get("account_keys", [])],
+        )
     return facts
 
 
@@ -222,6 +231,8 @@ def evaluate(agent_id: str, tool: str, action: str, resource: str, args: dict, p
         signals["prov.text_sourced"] = sorted(set(facts["prov.text_sourced"]))
     if facts["prov.payload_links"]:
         signals["prov.payload_links"] = facts["prov.payload_links"]
+    if facts["payment.payee_on_file"] is not None:
+        signals["payment.payee_on_file"] = facts["payment.payee_on_file"]
     signals["dest.class"] = facts["dest.class"]
     if facts["flow.max_label"]:
         signals["flow.max_label"] = facts["flow.max_label"]

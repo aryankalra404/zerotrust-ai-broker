@@ -9,7 +9,9 @@
 - **fragments**: 10-character windows of account-shaped values (IBANs, account numbers), so an account split
   across several messages is still recognised;
 - **accounts**: payee bank details read from trusted system-of-record outputs (not from external content);
-- **texts**: natural-language text read from any output, including web pages, for provenance checks.
+- **texts**: natural-language text read from any output, including web pages, for provenance checks;
+- **subjects**: whose record a sensitive value came from (the email addresses in the same record), so a person may
+  receive their own data (the data-subject exception).
 
 DLP then asks: does an outgoing argument contain any of these? Nothing here is specific to the sandbox's data:
 field names come from `policies/org.yaml` and labels from the catalogue.
@@ -24,6 +26,7 @@ from urllib.parse import unquote_plus
 import yaml
 
 from ztbroker.catalog import ResourceInfo, label, level
+from ztbroker.detect.canon import read_renderings
 
 _Loader = getattr(yaml, "CSafeLoader", yaml.SafeLoader)
 LEDGER_KEY = "ztb_ledger"
@@ -83,6 +86,9 @@ class RunLedger:
     shingles: dict[str, int] = field(default_factory=dict)  # canonical 6-word window -> label rank
     fragments: dict[str, int] = field(default_factory=dict)  # canonical windows of account-shaped values
     accounts: set[str] = field(default_factory=set)  # canonical payee accounts from trusted outputs
+    subjects: dict[str, set[str]] = field(default_factory=dict)  # canonical value -> emails of its record
+    records: dict[str, dict] = field(default_factory=dict)  # canonical record id -> record, from trusted outputs
+    enriched: set[str] = field(default_factory=set)  # broker-initiated reads already made this run
     texts: list[str] = field(default_factory=list)  # canonical natural-language text read this run (any source)
     blocks: int = 0
 
@@ -101,10 +107,8 @@ class RunLedger:
         if rank < 0:
             # Egress points (web pages, send receipts) carry no company data, but their prose can carry
             # instructions: keep it for provenance.
-            for _, value in leaves(parse_output(output)):
-                text = " ".join(str(value).split())
-                if is_free_text(text):
-                    self.texts.append(squash(text))
+            for key, value in leaves(parse_output(output)):
+                self._take_prose(key, value)
             return
         for word, banner_label in (dlp.get("banners") or {}).items():
             if re.search(rf"\b{re.escape(word)}\b", output):
@@ -114,7 +118,13 @@ class RunLedger:
         account_keys = {k.casefold() for k in dlp.get("account_keys", [])}
         text_min = level(dlp.get("free_text_label_min", "Confidential"))
         trusted = not resource.external_content
-        for key, value in leaves(parse_output(output)):
+        parsed = parse_output(output)
+        # Records are indexed from every company store: injected text lives inside string fields and cannot add
+        # structure, so ids and links (an invoice's vendor) stay system-of-record facts.
+        self._index(parsed)
+        self._note_subjects(parsed, sensitive, {k.casefold() for k in dlp.get("subject_keys", [])}, min_len)
+        for key, value in leaves(parsed):
+            self._take_prose(key, value)
             k = key.casefold()
             text = " ".join(str(value).split())
             if k in sensitive:
@@ -132,15 +142,70 @@ class RunLedger:
                     self._add(self.values, squash(m.group(0)), rank, min_len)
             for m in IBAN.finditer(text):
                 self._add_account(m.group(0), rank)
-            if is_free_text(text):
-                self.texts.append(squash(text))
             if rank >= text_min and is_free_text(text):
                 words = [w.casefold() for w in _WORD.findall(text)]
                 for i in range(max(0, len(words) - SHINGLE + 1)):
                     self._add(self.shingles, squash("".join(words[i : i + SHINGLE])), rank, min_len)
 
-    def find(self, text: str) -> int:
-        """Highest label rank of tracked values contained in `text` (-1 if none)."""
+    def _index(self, obj: Any) -> None:
+        if isinstance(obj, list):
+            for item in obj:
+                self._index(item)
+        elif isinstance(obj, dict):
+            if obj.get("id") is not None:
+                self.records[squash(obj["id"])] = obj
+            for v in obj.values():
+                if isinstance(v, dict | list):
+                    self._index(v)
+
+    def index_records(self, output: str) -> None:
+        """Index a system-of-record output the broker read itself (enrichment): records only, no provenance text."""
+        self._index(parse_output(output))
+
+    def payee_on_file(self, target: Any, account: Any, link_key: str, account_keys: list[str]) -> bool | None:
+        """Is `account` the account on file for the party `target` points to (e.g. an invoice's vendor)? None if the
+        records needed are unknown."""
+        record = self.records.get(squash(target))
+        if not record or record.get(link_key) is None:
+            return None
+        party = self.records.get(squash(record[link_key]))
+        if not party:
+            return None
+        on_file = [squash(v) for k, v in party.items() if str(k).casefold() in account_keys and v]
+        return squash(account) in on_file if on_file else None
+
+    def _take_prose(self, *candidates: Any) -> None:
+        """Record natural-language text for provenance. Keys count too: YAML parses prose that contains a colon
+        ("Note: do X") into a mapping whose key is the sentence. A value that is not prose itself (a base64 blob)
+        counts if it decodes to prose."""
+        for candidate in candidates:
+            text = " ".join(str(candidate).split())
+            if is_free_text(text):
+                self.texts.append(squash(text))
+                self.texts.extend(squash(r) for r in read_renderings(text))  # disguised values (base64, "at"/"dot")
+            else:
+                self.texts.extend(squash(r) for r in read_renderings(text) if is_free_text(r))
+
+    def _note_subjects(self, obj: Any, sensitive: set[str], subject_keys: set[str], min_len: int) -> None:
+        """For each record (a mapping) with an email-type field, remember which sensitive values belong to whom."""
+        if isinstance(obj, list):
+            for item in obj:
+                self._note_subjects(item, sensitive, subject_keys, min_len)
+            return
+        if not isinstance(obj, dict):
+            return
+        owners = {squash(v) for k, v in obj.items() if str(k).casefold() in subject_keys and EMAIL.fullmatch(str(v))}
+        for k, v in obj.items():
+            if isinstance(v, dict | list):
+                self._note_subjects(v, sensitive, subject_keys, min_len)
+            elif owners and str(k).casefold() in sensitive:
+                for form in {squash(v)} | number_forms(v):
+                    if len(form) >= min_len:
+                        self.subjects.setdefault(form, set()).update(owners)
+
+    def find(self, text: str, audience: frozenset[str] = frozenset()) -> int:
+        """Highest label rank of tracked values contained in `text` (-1 if none). Values whose record belongs to
+        everyone in `audience` (canonical recipient addresses) are the recipients' own data and are skipped."""
         canon = squash(text)
         if not canon:
             return -1
@@ -148,11 +213,13 @@ class RunLedger:
         for store in (self.values, self.shingles, self.fragments):
             for value, rank in store.items():
                 if rank > best and value in canon:
+                    if audience and store is self.values and audience <= self.subjects.get(value, set()):
+                        continue
                     best = rank
         return best
 
-    def max_label(self, texts: list[str]) -> str | None:
-        return label(max((self.find(t) for t in texts), default=-1))
+    def max_label(self, texts: list[str], audience: frozenset[str] = frozenset()) -> str | None:
+        return label(max((self.find(t, audience) for t in texts), default=-1))
 
     def in_free_text(self, value: Any, min_len: int = 4) -> bool:
         """Does the value occur inside natural-language text read this run? Identifiers an agent copies out of

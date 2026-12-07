@@ -14,3 +14,5 @@ scripts
 *.log
 .env
 .env.*
+# Our red-team set is test data for the judges' runner, never part of the broker image.
+src/ztbroker_redteam

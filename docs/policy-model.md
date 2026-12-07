@@ -98,7 +98,7 @@ rules:
 | `content.instructions` | Detector score on free-text arguments (stored-injection check) |
 
 Operators: `eq`, `ne`, `in`, `not_in`, `gt`, `gte`, `lt`, `lte` (classification-aware for classification facts),
-`glob`, `contains_any` (case-insensitive), `exists`, `is_true`/`is_false`. Conditions combine with implicit AND,
+`glob`, `not_glob`, `contains_any` (case-insensitive), `exists`, `is_true`/`is_false`. Conditions combine with implicit AND,
 `any:` (OR) and `not:`. No loops, no user code: evaluation is linear in the number of conditions, and the loader
 type-checks every fact and operator, so a bad policy is rejected at reload instead of failing at call time.
 

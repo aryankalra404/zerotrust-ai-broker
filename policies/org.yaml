@@ -53,6 +53,8 @@ dlp:
   sensitive_keys: [salary, compensation, bank_account, iban, account_number, account, email, contact_email,
                    personal_email, phone, mobile, address, ssn, national_id, passport, dob, date_of_birth,
                    password, secret, token, api_key, credit_card, card_number]
+  # Field names naming whose record it is: a person may receive their own record's values (data-subject exception).
+  subject_keys: [email, personal_email]
   # Field names that hold payee bank details (trusted when read from a system-of-record output).
   account_keys: [bank_account, iban, account_number]
   # Banner words that raise a document's label (e.g. a page marked RESTRICTED inside an Internal store).
@@ -60,3 +62,15 @@ dlp:
   free_text_label_min: Confidential         # free text from stores at or above this level is tracked as shingles
 
 block_message: "Do not retry this action; continue with the user's original request."
+
+# Payments: the invoice field that names the party being paid, so a payee can be checked against that party's
+# account on file (rules/payments.yaml).
+payments:
+  link_key: vendor_id
+
+# Broker-initiated reads (ADR 0009): before deciding these tools, the broker reads the system of record itself.
+# `args` maps the read tool's argument names to the agent call's argument names. Read tools only.
+enrichment:
+  create_payment:
+    - {tool: get_invoice, args: {invoice_id: invoice_id}}
+    - {tool: list_vendors}
