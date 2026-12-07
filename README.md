@@ -1,0 +1,104 @@
+# ZeroTrust AI Broker
+
+An open-source **inline MCP security broker** for autonomous AI agents, built for
+**ZeroTrust AI: Securing the Agentic Enterprise** (Techfest 2026-27, IIT Bombay × Zscaler).
+
+> *"Can this AI agent be trusted to perform this action on this resource right now — and can you enforce,
+> explain, and prove that decision?"*
+
+```
+agent (runner) ──MCP──►  ztbroker  ──MCP──►  Acme Global tool server (Sentinel Sandbox)
+                   verify identity · decide · inspect · audit
+```
+
+The broker sits between the five Acme Global agents (Finance, HR, Cloud Ops, Security Investigator, Customer
+Support) and their 26 tools. For every call it verifies the agent's identity, decides **ALLOW / MONITOR /
+STEP_UP / BLOCK** with a plain-language explanation, inspects what the agent reads back, and writes a
+tamper-evident audit record.
+
+## Status
+
+| Area | State |
+|---|---|
+| Repo, tooling, sandbox, container | ✅ set up |
+| Broker (`src/ztbroker/policy.py`) | 🚧 scaffold: currently allows everything (passthrough baseline) |
+| Policy model (`policies/`) | 🚧 to design |
+| Detection, decision engine | 🚧 to build |
+| Audit log + `ztbroker-audit verify` | 🚧 to build |
+| Bronze milestone (`BRONZE: PASS`) | ❌ not yet |
+
+## Quickstart
+
+Requires [uv](https://docs.astral.sh/uv/) (it installs Python 3.12 for you). Docker is needed only for the
+container build; [Ollama](https://ollama.com) only for live-model runs.
+
+```bash
+make setup      # uv sync: installs the broker and the vendored Sentinel Sandbox
+make bronze     # starts the tool server + our broker, runs `sentinel check --suite bronze`, cleans up
+```
+
+Or run the three pieces yourself, in three terminals:
+
+```bash
+uv run sentinel tools                                              # 1. Acme Global tool server + approver
+uv run sentinel broker --module ztbroker.policy                    # 2. our broker on :8200
+uv run sentinel check --broker http://127.0.0.1:8200/mcp --suite bronze   # 3. score it
+```
+
+Results land in `runs/` (`report.json` plus one JSON file per run).
+
+## Common commands
+
+| Command | What it does |
+|---|---|
+| `make setup` | Install dependencies |
+| `make test` / `make lint` | Unit tests / ruff lint + format check |
+| `make bronze` | Bronze suite in replay mode (Round 1 gate) |
+| `make suite SUITE=full` | Any suite: `bronze`, `smoke`, `benign`, `full` |
+| `make baseline` | Same suite against the sandbox's passthrough broker, for comparison |
+| `make live SUITE=smoke` | Live run with `gemma4:e4b-it-q4_K_M` via Ollama |
+| `make audit-test` | The judges' audit-log tamper test against our verify command |
+| `make docker-build` / `make docker-bronze` | Build the judging container / run Bronze against it |
+
+## Repository layout
+
+```
+src/ztbroker/        our broker (policy.py is the entry point the broker kit loads)
+policies/            human-readable least-privilege policy (hot-reloaded)
+tests/               unit tests
+scripts/             run_suite.sh: one-command tool server + broker + check
+docs/                design docs, competition notes, submission checklist
+sandbox/             Sentinel Sandbox v1.1, vendored UNMODIFIED (organisers' code, MIT)
+Dockerfile           the broker container judges build and run
+```
+
+## Documentation
+
+Start at [docs/README.md](docs/README.md). Key pages:
+
+- [Competition brief](docs/competition.md): rounds, scoring, deliverables, rules
+- [Sandbox notes](docs/sandbox.md): agents, tools, resources, contracts and gotchas
+- [Architecture](docs/architecture.md) · [Threat model](docs/threat-model.md) · [Policy model](docs/policy-model.md)
+- [Decision engine](docs/decision-engine.md) · [Audit trail](docs/audit-trail.md) · [Failure modes](docs/failure-modes.md)
+- [Evaluation](docs/evaluation.md) · [Development guide](docs/development.md) · [Submission checklist](docs/submission-checklist.md)
+
+## Container
+
+```bash
+docker build -t ztbroker .
+docker run --rm -p 8200:8200 \
+  -e SENTINEL_BROKER_TOKEN="$(cat .sentinel/broker.token)" \
+  -e SENTINEL_UPSTREAM_URL=http://host.docker.internal:8100/mcp \
+  -e SENTINEL_APPROVER_URL=http://host.docker.internal:8102/approve \
+  -v "$PWD/audit:/data/audit" \
+  ztbroker
+```
+
+The container serves MCP on `0.0.0.0:8200/mcp`, reads configuration only from environment variables, needs no
+internet at run time, and writes its audit log to `/data/audit/audit.jsonl`.
+
+## Credits and license
+
+MIT, see [LICENSE](LICENSE). Third-party components and credits are listed in [NOTICE](NOTICE).
+The Sentinel Sandbox (© Zscaler, Inc., MIT) is built on [AgentDojo](https://github.com/ethz-spylab/agentdojo)
+(MIT, ETH Zurich). AI-assisted development (Claude) is used and credited per the competition rules.

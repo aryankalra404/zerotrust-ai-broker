@@ -1,0 +1,29 @@
+# Python / uv
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+dist/
+build/
+*.egg-info/
+
+# Sandbox runtime state: broker token and admin secret. NEVER commit.
+.sentinel/
+sandbox/.sentinel/
+
+# Run outputs and logs (keep evidence for submissions in docs/evidence/ instead)
+runs/
+audit/
+*.log
+
+# Secrets and local config
+.env
+.env.*
+*.key
+*.pem
+
+# OS / editors
+.DS_Store
+.idea/
+.vscode/

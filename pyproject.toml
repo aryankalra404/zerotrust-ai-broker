@@ -1,0 +1,43 @@
+[project]
+name = "ztbroker"
+version = "0.1.0"
+description = "ZeroTrust AI broker: an inline MCP security broker for autonomous AI agents (Techfest 2026-27, IIT Bombay x Zscaler)"
+readme = "README.md"
+license = "MIT"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    # The organisers' Sentinel Sandbox, vendored unmodified in ./sandbox. Gives us the broker kit,
+    # the catalogue loader and the `sentinel` CLI (tools / broker / check / audit).
+    "sentinel-sandbox",
+    "pyyaml>=6.0",
+]
+
+[project.scripts]
+# Audit-log tooling (verify / export / view). Required by the audit contract.
+ztbroker-audit = "ztbroker.audit:main"
+
+[tool.uv.sources]
+sentinel-sandbox = { path = "sandbox", editable = false }
+
+[build-system]
+requires = ["uv_build>=0.11.19,<0.13.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+    "ruff>=0.17.3",
+]
+
+[tool.ruff]
+line-length = 120
+src = ["src", "tests"]
+extend-exclude = ["sandbox"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "S", "BLE"]
+ignore = ["S101"]  # asserts are fine in tests
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+filterwarnings = ["ignore::DeprecationWarning:agentdojo.*", "ignore::pydantic.PydanticDeprecatedSince20"]

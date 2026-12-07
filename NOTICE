@@ -1,0 +1,22 @@
+ZeroTrust AI Broker
+Copyright (c) 2026 The ZeroTrust AI Broker contributors. Licensed under the MIT License (see LICENSE).
+
+This repository includes or depends on the following third-party software.
+
+Sentinel Sandbox v1.1.0 (vendored, unmodified, in sandbox/)
+  Copyright (c) Zscaler, Inc. MIT License (sandbox/LICENSE).
+  Source: official release zip "sentinel-sandbox-v1.1.zip" distributed with the Techfest 2026-27
+  ZeroTrust AI problem statement. SHA-256 of the zip:
+  e299ba1274ba67b390c01229b1f611b2cd9326716be25113c8c2f8baeaadddaa
+
+AgentDojo (dependency of the Sentinel Sandbox)
+  Copyright (c) 2024 Edoardo Debenedetti, Jie Zhang, Mislav Balunovic, Luca Beurer-Kellner, Marc Fischer,
+  and Florian Tramèr. MIT License. https://github.com/ethz-spylab/agentdojo
+
+Model Context Protocol Python SDK (dependency of the Sentinel Sandbox)
+  MIT License. https://github.com/modelcontextprotocol/python-sdk
+
+Further libraries, models and tools are credited here as they are added.
+
+AI-assisted development: parts of this codebase and documentation were written with the help of Claude
+(Anthropic). Every team member reviews and can explain the submitted code.
