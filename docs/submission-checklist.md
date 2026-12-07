@@ -4,6 +4,23 @@ Everything goes in **one Google Drive folder** shared as "Anyone with the link c
 Techfest portal with the **commit SHA or tag** to judge. Extra links/docs go into a single master PDF/Doc.
 Submissions freeze at the deadline; dead links are not judged.
 
+> **2026-12-08: the website now describes ONE online submission** that is judged on everything, including the SOC
+> dashboard bonus, runtime policy adaptation and live-mode detection
+> ([competition.md](competition.md#️-the-website-now-describes-one-online-submission-checked-2026-12-08)). Items
+> below that were filed under "Round 2" or "Round 3" are due **at the one deadline** unless the portal says otherwise.
+>
+> **Left to build (2026-12-08):**
+> - [ ] SOC dashboard (bonus, M10): live decisions, risk and trust, flagged events, explanation cards, integrity
+>   badge with head witness
+> - [ ] One other bonus item: **Adaptive Trust** (cross-run trust baseline, bounded so it can never break a
+>   legitimate run; ADR 0010)
+> - [ ] Runtime policy adaptation (5%, M11): drill the judges' three change types (new agent, reclassified
+>   resource, new threshold) plus a written requirement, against a running broker, timed
+> - [ ] Live-mode runs on `gemma4:e4b-it-q4_K_M` against passthrough (model installed 2026-12-08)
+> - [ ] Detector follow-up PR (decoded and spelled-out instructions, sanitiser Unicode fix) and red-team wave 3
+>   (Round 2 session)
+> - [ ] Then: refresh the report, finish the proposal PDF, demo video (5 to 7 min), master PDF, Drive folder
+
 ## Round 1: Threat model, architecture & Bronze ⏰ confirm deadline (8 or 10 Dec 2026)
 
 - [ ] Registered on techfest.org; Team ID noted: `________`

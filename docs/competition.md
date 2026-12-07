@@ -8,6 +8,58 @@ statement on that page, and the full problem statement shipped in
 [`sandbox/docs/contest/ZeroTrust_AI_Problem_Statement.md`](../sandbox/docs/contest/ZeroTrust_AI_Problem_Statement.md).
 Where they disagree, this page notes it. **Always confirm dates on the Techfest portal.**
 
+## ⚠️ The website now describes ONE online submission (checked 2026-12-08)
+
+Read from [techfest.org/competitions/zerotrust-ai](https://techfest.org/competitions/zerotrust-ai) on 2026-12-08 (About,
+Structure, Rules, FAQs). The "Problem Statement" button there needs a Google sign-in, so it was not read; the sandbox
+copy (linked above) is assumed to match it. **Where the website and the sandbox statement differ, plan for the
+website**, because it is newer and stricter.
+
+- **One online round, called "Round 1: Threat Model, Detection, Decisions & Audit".** It is tested locally in replay
+  mode *and* in live mode on `gemma4:e4b-it-q4_K_M`. After it, organisers benchmark every container automatically,
+  then **shortlisted teams get a Technical Q&A** with Zscaler engineers and IIT Bombay faculty: threat-model
+  completeness, detection robustness, bypass scenarios, enterprise scalability. The website mentions no on-campus
+  red-team round or finale.
+- **One Google Drive folder (public link) containing:**
+  - Technical Proposal PDF (max 5 pages)
+  - Architecture Diagram
+  - public Git repo (MIT or Apache 2.0) with commit SHA or tag
+  - Bronze Milestone pass proof
+  - **5 to 7-minute demonstration video**
+  - Security Evaluation Report (max 5 pages)
+- **Automated evaluation**: the judges' Docker run (**4 vCPUs, 8 GB RAM, no GPU, no internet, 30 s per call**)
+  against public **and hidden** tasks and attacks, in replay **and** live mode. **Weights (website FAQ):**
+
+  | Criterion | Weight |
+  |---|---|
+  | Detection Accuracy | 25% |
+  | Enforcement & False Block Rate | 15% |
+  | Threat Model & Policy Rigour | 15% |
+  | Decision Quality & Explainability | 10% |
+  | Audit Trail Integrity | 10% |
+  | Architecture & Proposal | 10% |
+  | **Runtime Policy Adaptation** | 5% |
+  | Performance & Scalability | 5% |
+  | Code Quality | 5% |
+  | **Bonus: SOC Dashboard + one other bonus item** | up to +10% |
+
+  So the **SOC dashboard, one other bonus item, and runtime policy adaptation are all judged at this one
+  submission**, not at a later finale. The menu of bonus items is under "Bonus" below.
+- **Rules (website):**
+  - Register at techfest.org for a Team ID.
+  - Original work, public under MIT or Apache 2.0 by the deadline. Libraries, models and AI-assisted development
+    are allowed if credited, and every member must be able to explain the code.
+  - Forbidden: real enterprise or personal data; testing against external systems; malware; accessing hidden
+    attack sets; querying the admin interface, or the approver outside legitimate step-ups; hard-coding sandbox
+    ids or public attack strings into detection.
+  - Submission freezes at the commit SHA or tag and the Drive folder state at the deadline.
+  - Questions go only through the portal's Doubt section.
+- **FAQs (website):** 16 GB RAM is recommended for live testing. The Bronze Milestone is a mandatory pass/fail gate.
+  Every decision must come with a plain-language explanation of signals, policy and remediation. Teams keep their IP.
+- **Dates:** every date reads "To be announced on techfest.org" (2026-12-08). The 8 / 10 Dec dates below come from
+  the older PDF.
+- **Contact:** Aryan Tamboli, aryan@techfest.org, 9702276874.
+
 ## The challenge
 
 > "Can this AI agent be trusted to perform this action on this resource right now and can you enforce, explain,
