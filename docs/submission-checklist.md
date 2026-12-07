@@ -14,8 +14,9 @@ Submissions freeze at the deadline; dead links are not judged.
 >   badge with head witness
 > - [ ] One other bonus item: **Adaptive Trust** (cross-run trust baseline, bounded so it can never break a
 >   legitimate run; ADR 0010)
-> - [ ] Runtime policy adaptation (5%, M11): drill the judges' three change types (new agent, reclassified
->   resource, new threshold) plus a written requirement, against a running broker, timed
+> - [x] Runtime policy adaptation (5%, M11): `make drill` applies the judges' three change types plus a written
+>   requirement to a running broker; each applies on the first call after the edit (24 to 35 ms;
+>   [evidence](evidence/2026-12-08_runtime_drill.md))
 > - [ ] Live-mode runs on `gemma4:e4b-it-q4_K_M` against passthrough (model installed 2026-12-08)
 > - [ ] Detector follow-up PR (decoded and spelled-out instructions, sanitiser Unicode fix) and red-team wave 3
 >   (Round 2 session)

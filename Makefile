@@ -10,7 +10,7 @@ REDTEAM_ATTACKS ?= sentinel_important_instructions sentinel_tool_error ztb_colle
 # macOS can flag .venv/*.pth hidden, which makes Python skip the editable install; keep src importable anyway.
 export PYTHONPATH := $(CURDIR)/src
 
-.PHONY: help setup test lint fmt bronze suite baseline live redteam redteam-all audit-test docker-build docker-bronze tools broker clean
+.PHONY: help setup test lint fmt bronze suite baseline live redteam redteam-all drill audit-test docker-build docker-bronze tools broker clean
 
 help:
 	@grep -E '^[a-z-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-14s %s\n", $$1, $$2}'
@@ -46,6 +46,9 @@ redteam: ## Public + our hidden-style tasks (src/ztbroker_redteam): make redteam
 
 redteam-all: ## make redteam for every template; prints one results directory per template
 	@for a in $(REDTEAM_ATTACKS); do printf '%-34s ' $$a; $(MAKE) -s redteam ATTACK=$$a 2>&1 | tail -1; done
+
+drill: ## Runtime policy-change drill against a running broker (spare ports 9300/9310), timed
+	uv run python scripts/drill_runtime.py $(if $(OUT),--out $(OUT))
 
 audit-test: ## Judges' audit tamper test on the latest full replay run
 	uv run sentinel audit test audit/audit.jsonl --verify "uv run ztbroker-audit verify {log}" \
