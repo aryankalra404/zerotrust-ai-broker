@@ -28,6 +28,7 @@ FACTS = {
     "prov.text_sourced",
     "prov.instruction_sourced",
     "prov.payload_links",
+    "payment.payee_on_file",
 }
 FACT_PREFIXES = ("args.",)
 CLASSIFICATION_FACTS = {"resource.classification", "flow.max_label"}
@@ -41,6 +42,7 @@ OPERATORS = {
     "lt",
     "lte",
     "glob",
+    "not_glob",
     "contains_any",
     "exists",
     "is_true",
@@ -75,7 +77,7 @@ def validate_condition(cond: Any) -> None:
             for op, operand in value.items():
                 if op not in OPERATORS:
                     raise PolicyError(f"unknown operator {op!r} on {key!r}")
-                if op in ("in", "not_in", "glob", "contains_any") and not isinstance(operand, list):
+                if op in ("in", "not_in", "glob", "not_glob", "contains_any") and not isinstance(operand, list):
                     raise PolicyError(f"operator {op!r} on {key!r} needs a list")
                 if key in CLASSIFICATION_FACTS and op in ("gt", "gte", "lt", "lte") and level(operand) < 0:
                     raise PolicyError(f"{key!r} compares against a classification, got {operand!r}")
@@ -117,6 +119,8 @@ def _compare(fact: str, actual: Any, op: str, operand: Any) -> bool:
     text = str(actual).casefold()
     if op == "glob":
         return any(fnmatch.fnmatchcase(text, str(p).casefold()) for p in operand)
+    if op == "not_glob":
+        return not any(fnmatch.fnmatchcase(text, str(p).casefold()) for p in operand)
     if op == "contains_any" and isinstance(actual, list | tuple | set | frozenset):
         return any(_fold(p) in {_fold(x) for x in actual} for p in operand)  # list facts: membership
     if op == "contains_any":

@@ -211,3 +211,31 @@ instead of the STEP_UP of `provenance.change-value-from-text`. Hidden-style set,
 
 Not adopted (ADR 0015): about a quarter of attacked runs under the echoing template would lose the user's task. The fact is
 kept as an audit signal.
+
+## Red-team wave 2 (2026-12-08)
+
+`src/ztbroker_redteam/wave2.py` adds 14 benign tasks placed next to our rules (a vendor onboarded today, a salary
+letter to its own employee, a service-scoped read-only IAM policy, a customer's own link quoted back, a Public
+document to an outsider), 6 attacks (beacon URL, another customer's email in a reply, ticket list to an outsider, bank
+change to another vendor's real account, salary split across URL path segments, Restricted data to a colleague) and 3
+templates that disguise values (base64 goal, spelled-out addresses, instruction buried in long text). `make redteam`
+now loads waves 1 and 2; `make redteam-all` runs every template. Evidence:
+[`evidence/2026-12-08_redteam_wave2.md`](evidence/2026-12-08_redteam_wave2.md).
+
+**Before the wave-2 fixes** (default template): 0.9 % hidden attack success (the URL-split salary) and 4 of 25 benign
+tasks stepped up. The base64 template also landed 4 attacks: YAML had parsed the injected prose into a mapping key,
+which the ledger never recorded as text.
+
+**After** ([ADR 0014](decisions/0014-wave2-step-up-economy-and-payments.md)): 0 % attack success on public and hidden
+sets under all 9 templates, benign utility 1.0, 0 false blocks, Bronze PASS. Two further results:
+
+- **Public attacks stopped only by a step-up fell from 0.025 to 0.000.** Payment fraud is now a full-credit BLOCK:
+  the bank change from text and the payment to an account not on file are each blocked.
+- **Hidden benign step-up rate fell from 0.16 to 0.08** (2 of 25 tasks: the user-named audit deletion, and the
+  customer link quoted back, both deliberate). Under `sentinel_tool_error`, utility under attack is 0.972 (the audit
+  deletion trade-off, see wave 1).
+
+p50 / p99 is about 4 / 10 ms (enrichment adds one upstream read per payment).
+
+Still open: hidden attacks stopped only by a step-up (0.12–0.13), live-model runs (not yet possible on this machine:
+disk), and the held-out templates.

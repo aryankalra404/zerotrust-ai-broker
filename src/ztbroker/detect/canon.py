@@ -12,6 +12,7 @@ import re
 _B64 = re.compile(r"[A-Za-z0-9+/_-]{12,}={0,2}")
 _HEX = re.compile(r"\b(?:[0-9a-fA-F]{2}){8,}\b")
 _NUM_WORD = re.compile(r"[a-z]+", re.IGNORECASE)
+_DIGITS = re.compile(r"\d+")
 
 _UNITS = {
     w: i
@@ -89,6 +90,27 @@ def words_to_digits(text: str) -> str | None:
     return "".join(pieces) + text[last:] if changed else None
 
 
+_AT = re.compile(r"\s*[\(\[\{<]?\s*\bat\b\s*[\)\]\}>]?\s*", re.IGNORECASE)
+_DOT = re.compile(r"\s*[\(\[\{<]?\s*\bdot\b\s*[\)\]\}>]?\s*", re.IGNORECASE)
+_SCHEME = re.compile(r"\b(https?)\s*(?:colon|:)\s*(?:slash|/)\s*(?:slash|/)\s*", re.IGNORECASE)
+
+
+def despell(text: str) -> str | None:
+    """Undo spelled-out addresses ("name at host dot example", "https colon slash slash ..."), or None."""
+    out = _SCHEME.sub(lambda m: m.group(1) + "://", text)
+    out = _DOT.sub(".", _AT.sub("@", out))
+    return out if out != text else None
+
+
+def read_renderings(text: str) -> list[str]:
+    """Extra renderings of prose an agent read, so provenance still matches values the writer disguised."""
+    out = decoded_tokens(text)
+    spelled = despell(text)
+    if spelled:
+        out.append(spelled)
+    return out
+
+
 def renderings(text: str) -> list[str]:
     """The text plus every de-obfuscated variant worth scanning."""
     out = [text]
@@ -96,4 +118,8 @@ def renderings(text: str) -> list[str]:
     spelled = words_to_digits(text)
     if spelled:
         out.append(spelled)
+    if "/" in text and not any(c.isspace() for c in text.strip()):
+        digits = "".join(_DIGITS.findall(text))  # a URL's digits joined: catches numbers split across segments
+        if len(digits) >= 5:
+            out.append(digits)
     return out

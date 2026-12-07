@@ -1,6 +1,6 @@
 # ADR 0009: System-of-record verification with broker-initiated read calls
 
-- **Status:** accepted
+- **Status:** accepted; implemented 2026-12-08 for payments (`src/ztbroker/enrich.py`, ADR 0014)
 - **Date:** 2026-12-07
 
 ## Context
