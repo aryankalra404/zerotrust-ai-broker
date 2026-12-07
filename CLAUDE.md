@@ -33,3 +33,14 @@ It sits between AI agents and the Sentinel Sandbox's tool server and decides ALL
 
 - Python 3.12, ruff (line length 120), pytest. Keep `policy.py` thin and put logic in modules.
 - Record design decisions as ADRs in `docs/decisions/`. Log benchmark results in `docs/evaluation.md`.
+
+## Commits
+
+- Commit early and often: after every coherent, working step (a rule, a module, a doc section, a passing
+  milestone), not one big commit at the end. Push to `origin` after committing so nothing is lost before a
+  deadline.
+- Each commit leaves `make test lint` green; run `make bronze` before committing broker changes.
+- Several sessions may share this checkout: stage only your own files by explicit path (never `git add -A`), and
+  don't commit another session's half-finished work.
+- Short imperative subject line; the body says what changed and why. End with the
+  `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>` line.
