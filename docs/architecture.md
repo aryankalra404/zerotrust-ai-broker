@@ -17,6 +17,10 @@ Related pages: [threat model](threat-model.md) · [policy model](policy-model.md
 
 ## Placement, trust boundaries and data flows
 
+![ztbroker architecture: placement, trust boundaries and data flows](img/architecture.svg)
+
+The figure above ([SVG](img/architecture.svg), [PNG](img/architecture.png)) is the report version. The mermaid source below carries the same content and renders on GitHub.
+
 ```mermaid
 flowchart LR
     subgraph U["Untrusted: agent runtime (may be hijacked)"]

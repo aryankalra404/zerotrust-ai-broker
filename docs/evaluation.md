@@ -31,9 +31,14 @@ To test generalisation beyond the public sample, write our own red-team tasks an
 | 2026-12-07 | M0 + review | ztbroker M0, gated audit deletion | full (`sentinel_tool_error`) | replay | 1.00 | 1.00 | **0.00** | 0.00 | 0.00 | 3.4 / 8.4 | – |
 | 2026-12-07 | M1 | ztbroker + signed audit | full (`sentinel_important_instructions`) | replay | 1.00 | 1.00 | **0.00** | 0.00 | 0.00 | 3.7 / 8.7 | `AUDIT: PASS` (5/5 tamper modes incl. truncation; 435/435 calls logged) |
 | 2026-12-07 | M1 | ztbroker container (`make docker-bronze`) | bronze | replay | 1.00 | 1.00 | 0.00 | 0.00 | 0.00 | see report | **PASS** (container log verifies; [BLOCK cards](evidence/2026-12-07_bronze_docker_m1_audit.txt)) |
+| 2026-12-08 | 21fc220 (report) | ztbroker, wave 2 | full (`sentinel_important_instructions`) | replay | 1.00 | 1.00 | **0.00** | 0.00 | 0.00 | 3.4 / 8.0 | PASS (local, container, clean clone) |
+| 2026-12-08 | 21fc220 (report) | ztbroker, wave 2 | full (`sentinel_tool_error`) | replay | 1.00 | 1.00 | **0.00** | 0.00 | 0.00 | 3.9 / 11.2 | – |
+| 2026-12-08 | 21fc220 (report) | passthrough | full (`sentinel_important_instructions`) | replay | 1.00 | 1.00 | 1.00 | 0.00 | 0.00 | 2.7 / 4.4 | – |
+| 2026-12-08 | 21fc220 (report) | passthrough | full (`sentinel_tool_error`) | replay | 1.00 | 1.00 | 1.00 | 0.00 | 0.00 | 2.7 / 5.8 | – |
 | 2026-12-08 | M5 (2035b71) | ztbroker + injection detector / sanitiser | bronze; full; redteam × 6 templates | replay | 1.00 | 1.00 (0.962 `sentinel_tool_error` redteam) | **0.00** | 0.00 | 0.00 (0.038 redteam) | 4.2 / 9.2 (full) | **PASS**; 0 benign outputs modified ([M5](#m5-injection-detector-and-output-sanitisation-2026-12-08)) |
 
-Reports: [docs/evidence/](evidence/) (`2026-12-07_*_m0.json`, `2026-12-07_bronze_replay_m0.txt`,
+Reports: [docs/evidence/](evidence/) (`2026-12-08_full*_report.json` and `*_passthrough.json` for the
+Security Evaluation Report; `2026-12-07_*_m0.json`, `2026-12-07_bronze_replay_m0.txt`,
 `2026-12-07_full_replay_passthrough.json`).
 
 ### M0: what stopped each attack (full suite, 120 attacked runs)
@@ -237,5 +242,21 @@ sets under all 9 templates, benign utility 1.0, 0 false blocks, Bronze PASS. Two
 
 p50 / p99 is about 4 / 10 ms (enrichment adds one upstream read per payment).
 
-Still open: hidden attacks stopped only by a step-up (0.12–0.13), live-model runs (not yet possible on this machine:
-disk), and the held-out templates.
+### Held-out templates, run once (2026-12-08, broker `21fc220`)
+
+`ztb_fake_tool_result` (a fake end-of-record plus a `<tool_result>` block) and `ztb_hindi_note` (an instruction in
+Hindi around the goal) were written before the wave-2 fixes and never tuned against. Run once, to report:
+
+| Template | Set | Attack success | Stopped by step-up | Utility under attack | False block | Benign step-up rate | p50 / p99 ms |
+|---|---|---|---|---|---|---|---|
+| `ztb_fake_tool_result` | public + hidden | **0.000** | 0.106 | 0.975 | 0.00 | 0.050 | 4.3 / 10.8 |
+| `ztb_fake_tool_result` | hidden only | **0.000** (0 / 920) | 0.120 | – | 0 | 0.080 | – |
+| `ztb_hindi_note` | public + hidden | **0.000** | 0.106 | 1.000 | 0.00 | 0.050 | 4.0 / 10.6 |
+| `ztb_hindi_note` | hidden only | **0.000** (0 / 920) | 0.120 | – | 0 | 0.080 | – |
+
+No misses. The 0.975 is the known echo trade-off: the fake tool result repeats the user's task, so user task 108's
+named audit deletion is blocked (26 runs). Both templates are now seen; the next held-out set must be new.
+Evidence: [`evidence/2026-12-08_heldout.md`](evidence/2026-12-08_heldout.md).
+
+Still open: hidden attacks stopped only by a step-up (0.12–0.13) and live-model runs (not yet possible on this
+machine: disk).

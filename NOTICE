@@ -28,6 +28,11 @@ cryptography (Ed25519 signatures for the audit log)
   Copyright (c) Individual contributors. Dual-licensed Apache License 2.0 or BSD 3-Clause.
   https://github.com/pyca/cryptography
 
+markdown-it-py (renders docs/report/*.md for the PDF; already installed as a sandbox dependency)
+  Copyright (c) 2020 ExecutableBookProject. MIT License. https://github.com/executablebooks/markdown-it-py
+
+Google Chrome (headless, renders the report PDF and diagram PNG; build-time tool, not shipped)
+
 Further libraries, models and tools are credited here as they are added.
 
 AI-assisted development: parts of this codebase and documentation were written with the help of Claude

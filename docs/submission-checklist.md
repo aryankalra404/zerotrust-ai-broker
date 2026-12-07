@@ -15,21 +15,24 @@ Submissions freeze at the deadline; dead links are not judged.
   - [ ] Decision logic (how scores combine)
   - [ ] What makes it novel
   - [ ] Credits (libraries, models, AI assistance)
-- [ ] **Architecture diagram**: broker placement, trust boundaries, data flows
+- [x] **Architecture diagram**: broker placement, trust boundaries, data flows
+  ([SVG](img/architecture.svg), [PNG](img/architecture.png); mermaid source in [architecture.md](architecture.md))
 - [ ] **Bronze milestone**
-  - [ ] `make bronze` output ending in `BRONZE: PASS` (save to `docs/evidence/`)
+  - [x] `make bronze` output ending in `BRONZE: PASS` (save to `docs/evidence/`)
   - [ ] Commit SHA / tag it was produced from
-  - [ ] Audit-log evidence showing the two blocks
-  - [ ] README reproduces it from a clean clone (test this!)
+  - [x] Audit-log evidence showing the two blocks (`evidence/2026-12-07_bronze_docker_m1_audit.txt`)
+  - [x] README reproduces it from a clean clone (tested 2026-12-08 at `b0873f8`: setup, 162 tests, `BRONZE: PASS`;
+        container `make docker-bronze` PASS on the same commit)
   - [ ] Repo **public** under MIT at submission (the website's Round 1 list asks for a public MIT/Apache repo;
         private + organiser access would only satisfy the sandbox statement)
 - [ ] **Demo video**: aim for **5:00** (5:00 to 5:05). The sandbox statement says 3 to 5 min and nothing after
   5:00 is watched; the website says 5 to 7 min. Only ~5:00 satisfies both; put nothing essential after 4:50.
   Team intro + the Bronze blocks in action.
-- [ ] **Security Evaluation Report** (short, ≤ 5 pages; the website lists it for Round 1, the sandbox statement for
+- [x] **Security Evaluation Report** (short, ≤ 5 pages; the website lists it for Round 1, the sandbox statement for
   Round 2): replay results on the full public suite vs passthrough, false negative rate, false block rate,
   step-up rate, p50/p99 latency vs passthrough, known bypasses (threat-model residuals). Numbers from
-  [evaluation.md](evaluation.md) and `docs/evidence/`.
+  [evaluation.md](evaluation.md) and `docs/evidence/`. Done: [report/security-evaluation.pdf](report/security-evaluation.pdf)
+  (4 pages, source [.md](report/security-evaluation.md); `uv run python scripts/render_report.py <md>`).
 - [ ] Master PDF/Doc for any extra links
 - [ ] Drive folder link opens in an incognito window
 

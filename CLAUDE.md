@@ -42,5 +42,9 @@ It sits between AI agents and the Sentinel Sandbox's tool server and decides ALL
 - Each commit leaves `make test lint` green; run `make bronze` before committing broker changes.
 - Several sessions may share this checkout: stage only your own files by explicit path (never `git add -A`), and
   don't commit another session's half-finished work.
-- Short imperative subject line; the body says what changed and why. End with the
-  `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>` line.
+- Commit message = **one line only**, with a conventional prefix, written the way a person would say it:
+  `feat:`, `fix:`, `docs:`, `test:`, `refactor:`, `perf:`, `chore:`. For example,
+  `feat: block payments to accounts that aren't on file` or `docs: add the round 1 evaluation report`.
+  No body, no trailers.
+- **No AI attribution**: no `Co-Authored-By: Claude` line, and no "Generated with Claude" text, in commits or PRs.
+  (AI assistance is credited once, in `NOTICE`, as the competition rules require.)
