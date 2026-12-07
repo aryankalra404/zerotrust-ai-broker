@@ -72,7 +72,9 @@ def verify_log(
         seq = record.get("seq")
         where = f"seq {seq} ({where})"
         if seq != index:
-            return _fail(index, index + 1, f"{where}: expected seq {index}; a record was deleted, inserted or moved", kid)
+            return _fail(
+                index, index + 1, f"{where}: expected seq {index}; a record was deleted, inserted or moved", kid
+            )
         if index == 0:
             if record.get("event") != "log_start" or "public_key" not in record:
                 return _fail(0, 1, f"{where}: the log does not start with a signed log_start record", kid)
@@ -85,11 +87,15 @@ def verify_log(
                     return _fail(0, 1, "--strict needs a pinned key (--pubkey or --fingerprint)")
                 public, kid = logged, key_id(public_bytes(logged))
             elif b64(public_bytes(public)) != record["public_key"]:
-                return _fail(0, 1, f"{where}: log was signed with {record.get('key_id')}, not the pinned key {kid}", kid)
+                return _fail(
+                    0, 1, f"{where}: log was signed with {record.get('key_id')}, not the pinned key {kid}", kid
+                )
             if fingerprint and kid != fingerprint:
                 return _fail(0, 1, f"{where}: signing key {kid} does not match the expected fingerprint {fingerprint}")
         if record.get("prev") != prev:
-            return _fail(index, index + 1, f"{where}: prev does not match the previous record's hash (chain broken)", kid)
+            return _fail(
+                index, index + 1, f"{where}: prev does not match the previous record's hash (chain broken)", kid
+            )
         digest = record_hash(prev, record)
         if record.get("hash") != digest:
             return _fail(index, index + 1, f"{where}: hash mismatch; the record's content was modified", kid)
@@ -111,6 +117,8 @@ def verify_log(
         return _fail(n, None, f"head file {head_file.name}: invalid signature (replaced or forged head)", kid)
     if head_seq != n - 1 or head_digest != last_hash:
         if head_seq > n - 1:
-            return _fail(n, None, f"truncated: the signed head names seq {head_seq} but the log ends at seq {n - 1}", kid)
+            return _fail(
+                n, None, f"truncated: the signed head names seq {head_seq} but the log ends at seq {n - 1}", kid
+            )
         return _fail(n, None, f"head names seq {head_seq} with a different hash than the log's last record", kid)
     return Result(True, n, f"OK: {n} records, chain, signatures and signed head valid", kid)
