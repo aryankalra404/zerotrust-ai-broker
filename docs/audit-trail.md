@@ -101,7 +101,7 @@ is ≈ 0.1 ms. `record()` runs on the event loop, so it must stay well below 1 m
   - **OCSF** (API Activity, class 6003, category 6 Application Activity): `activity_id` from action (read → 2 Read,
     write → 3 Update, egress → 99 Other), `actor.app_name` = agent, `api.operation` = tool, `resources[]` =
     resource with `data_classification`, `disposition_id` from decision (ALLOW → Allowed, MONITOR → Logged,
-    STEP_UP → Challenge/Approved/Rejected, BLOCK → Blocked, unverified → Unauthorized), `severity_id` from the risk
+    STEP_UP → Approved/Rejected, BLOCK → Blocked, unverified → Unauthorized; exported under `unmapped`, §6), `severity_id` from the risk
     score, `unmapped` = signals / policy ids / integrity fields. Enum integers are checked against the OCSF schema
     version pinned in the exporter.
   - **ECS**: `event.kind: event`, `event.category: [iam|configuration|network]`, `event.action` = tool,
@@ -110,7 +110,32 @@ is ≈ 0.1 ms. `record()` runs on the event loop, so it must stay well below 1 m
   full explanation card ([decision-engine.md](decision-engine.md#6-explanations)).
 - `ztbroker-audit witness LOG` → prints the signed head for an external witness.
 
-## 6. Tests
+## 6. Implementation status (M1)
+
+Built in `src/ztbroker/audit/` (`integrity.py`, `writer.py`, `verify.py`, `export.py`, CLI in `__init__.py`).
+Differences from the design above, all deliberate:
+
+- **Durability:** each record is flushed to the OS when written, and the head is replaced atomically
+  (`os.replace`). The log is `fsync`ed on shutdown, not every 50 ms: `record()` runs on the event loop and an
+  `fsync` costs milliseconds on macOS. A host crash can lose the last records the OS had not written; the head
+  then names a record the log lacks, so verify reports it instead of passing silently.
+- **Key changes:** no `key_rotation` record yet. A log this broker's key cannot continue (another key, or an
+  unsigned older log) is **moved aside** as `audit-archived-<timestamp>.jsonl`, never appended to, and the new
+  log records `log_archived` right after `log_start`. In the container, mount `/data/keys` (or pass
+  `ZTB_AUDIT_SIGNING_KEY`) so a restart continues the same log; without it each start gets a fresh key and a fresh
+  log.
+- **Not yet built:** `checkpoint` records, `witness`, `catalog_change` and `tools_list_drift` events (SOC work,
+  M10), and `latency_ms` / `catalog_version` fields.
+- **OCSF:** API Activity (6003) does not include the security_control profile in schema 1.3.0, so the decision
+  is exported in `status_*` and, with the security-control `disposition_id`, under `unmapped`. STEP_UP maps to
+  disposition 8 Approved or 25 Rejected, unverified calls to 26 Unauthorized.
+- `verify` options: `--pubkey FILE`, `--fingerprint ed25519:…`, `--strict`. A missing head file fails
+  verification (truncation cannot be ruled out).
+
+Results: `make audit-test` → `AUDIT: PASS` with truncation detected and no missing records
+([evidence](evidence/2026-12-07_audit-test_full_replay_m1.txt)).
+
+## 7. Tests
 
 - `make audit-test` = the judges' `sentinel audit test` with our verify command and `--runs` coverage.
 - Unit tests: each tamper mode, forged re-hash (recompute SHA-256 without the key), head swap, key substitution with

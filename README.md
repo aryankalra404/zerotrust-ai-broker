@@ -25,7 +25,7 @@ tamper-evident audit record.
 | Design (threat model, policy, decision engine, audit, ADRs) | ✅ written: see [docs/build-plan.md](docs/build-plan.md) |
 | Policy files (`policies/`) | ✅ five agents, `_base`, `_unknown`, rules; hot-reloaded |
 | Detection, decision engine | ✅ M0 (DLP over a run ledger, risk/trust score); 🚧 provenance, injection detector |
-| Audit log + `ztbroker-audit verify` | 🚧 plain JSONL written (M0); signatures + verify next (M1) |
+| Audit log + `ztbroker-audit verify` | ✅ M1: hash chain + Ed25519 per record + signed head; `AUDIT: PASS` incl. truncation |
 | Bronze milestone (`BRONZE: PASS`) | ✅ replay, [evidence](docs/evidence/2026-12-07_bronze_replay_m0.txt) |
 
 ## Quickstart
@@ -92,11 +92,23 @@ docker run --rm -p 8200:8200 \
   -e SENTINEL_UPSTREAM_URL=http://host.docker.internal:8100/mcp \
   -e SENTINEL_APPROVER_URL=http://host.docker.internal:8102/approve \
   -v "$PWD/audit:/data/audit" \
+  -v "$PWD/.ztbroker/keys:/data/keys" \
   ztbroker
 ```
 
 The container serves MCP on `0.0.0.0:8200/mcp`, reads configuration only from environment variables, needs no
-internet at run time, and writes its audit log to `/data/audit/audit.jsonl`.
+internet at run time, and writes its audit log to `/data/audit/audit.jsonl` with the signed head in
+`/data/audit/audit.jsonl.head`. The signing key lives in `/data/keys` (mount it to keep one log across restarts;
+optional) and its fingerprint is printed at start. Verify a collected log with only the public key in it:
+
+```bash
+uv run ztbroker-audit verify audit/audit.jsonl            # exit 0 if intact, 1 + first bad record otherwise
+uv run ztbroker-audit view audit/audit.jsonl --decision BLOCK
+uv run ztbroker-audit export audit/audit.jsonl --format ocsf --out audit.ocsf.ndjson
+```
+
+On macOS, if these fail with `No module named 'ztbroker'`, prefix them with `PYTHONPATH=src` (see
+[docs/development.md](docs/development.md#troubleshooting)).
 
 ## Credits and license
 
