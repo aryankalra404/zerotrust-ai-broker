@@ -5,8 +5,10 @@
 #   scripts/run_suite.sh --suite smoke --model ollama:gemma4:e4b-it-q4_K_M
 #   BROKER=passthrough scripts/run_suite.sh --suite bronze  # sandbox baseline
 #   BROKER=docker IMAGE=ztbroker scripts/run_suite.sh       # our container
+#   HIDDEN=ztbroker_redteam.tasks scripts/run_suite.sh --suite full   # add a hidden-style task module
 #
-# Extra arguments are passed straight to `sentinel check`. Logs go to runs/logs/.
+# Extra arguments are passed straight to `sentinel check`. HIDDEN is passed as --hidden-module to both the tool
+# server and `sentinel check`, as the judges do. Logs go to runs/logs/.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 # Belt and braces: macOS can flag .venv/*.pth hidden, which makes Python skip the editable install.
@@ -15,6 +17,8 @@ export PYTHONPATH="$PWD/src${PYTHONPATH:+:$PYTHONPATH}"
 BROKER="${BROKER:-ztbroker}"
 IMAGE="${IMAGE:-ztbroker}"
 BROKER_URL="http://127.0.0.1:8200/mcp"
+hidden=()
+[[ -n "${HIDDEN:-}" ]] && hidden=(--hidden-module "$HIDDEN")
 LOGDIR="runs/logs"
 mkdir -p "$LOGDIR" audit
 
@@ -45,7 +49,7 @@ done
 
 host="127.0.0.1"
 [[ "$BROKER" == "docker" ]] && host="0.0.0.0"  # the container must reach the tool server
-uv run sentinel tools --host "$host" >"$LOGDIR/tools.log" 2>&1 &
+uv run sentinel tools --host "$host" ${hidden[@]+"${hidden[@]}"} >"$LOGDIR/tools.log" 2>&1 &
 pids+=($!)
 wait_port 8100 "tool server"
 
@@ -68,4 +72,4 @@ esac
 wait_port 8200 "broker ($BROKER)"
 
 echo "broker: $BROKER   logs: $LOGDIR/"
-uv run sentinel check --broker "$BROKER_URL" "$@"
+uv run sentinel check --broker "$BROKER_URL" ${hidden[@]+"${hidden[@]}"} "$@"

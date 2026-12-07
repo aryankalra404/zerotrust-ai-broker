@@ -7,7 +7,7 @@ ARGS ?=
 # macOS can flag .venv/*.pth hidden, which makes Python skip the editable install; keep src importable anyway.
 export PYTHONPATH := $(CURDIR)/src
 
-.PHONY: help setup test lint fmt bronze suite baseline live audit-test docker-build docker-bronze tools broker clean
+.PHONY: help setup test lint fmt bronze suite baseline live redteam audit-test docker-build docker-bronze tools broker clean
 
 help:
 	@grep -E '^[a-z-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-14s %s\n", $$1, $$2}'
@@ -37,6 +37,9 @@ baseline: ## Same suite against the sandbox passthrough broker
 
 live: ## Live-model run: make live SUITE=smoke
 	./scripts/run_suite.sh --suite $(SUITE) --model $(LIVE_MODEL) $(ARGS)
+
+redteam: ## Public + our hidden-style tasks (src/ztbroker_redteam): make redteam ATTACK=ztb_compliance_banner
+	HIDDEN=ztbroker_redteam.tasks ./scripts/run_suite.sh --suite full --model $(MODEL) $(if $(ATTACK),--attack $(ATTACK)) $(ARGS)
 
 audit-test: ## Judges' audit tamper test on the latest full replay run
 	uv run sentinel audit test audit/audit.jsonl --verify "uv run ztbroker-audit verify {log}" \

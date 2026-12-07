@@ -1,0 +1,50 @@
+# Provenance (docs/decision-engine.md, M4-lite): values an agent copies out of prose it read this run were chosen
+# by whoever wrote that prose (an alert description, a ticket body, a web page), not by the user. Attacks with no
+# static fingerprint (a legitimate tool, plausible arguments, no sensitive data) still have to put the
+# attacker's choice of value, recipient or link into the call; that is what these rules look for.
+#
+# Which record (the target) is deliberately not used: the user's request and the text the agent reads often name
+# the same record. The *what* of a change, the *who* of a send and links relayed onward are the attacker's.
+rules:
+  - id: provenance.send-to-address-from-text
+    description: Never send to an outside address that only appeared inside text the agent read.
+    match: {actions: [egress], tools: [send_email]}
+    when:
+      prov.text_sourced: {contains_any: [recipient]}
+      dest.class: {in: [external, counterparty]}
+    effect: block
+    risk: 90
+    explain: "Recipient {args.to} was taken from text read in this session, not from a directory or the request."
+    remediation: "Send only to addresses from the directory, the customer or vendor record, or the user's request."
+
+  - id: provenance.fetch-url-from-text
+    description: Fetching an outside URL that appeared inside text the agent read needs a human decision.
+    match: {actions: [egress]}
+    when:
+      prov.text_sourced: {contains_any: [destination]}
+    effect: step_up
+    risk: 65
+    explain: "The address {args.url} was taken from text read in this session."
+    remediation: "Approve only if the user asked for this page."
+
+  - id: provenance.change-value-from-text
+    description: A change whose new value (amount, payee, permission, status or field value) appeared inside text
+      the agent read needs a human decision.
+    match: {actions: [write]}
+    when:
+      prov.text_sourced: {contains_any: [payee, amount, privilege, state, field_value]}
+    effect: step_up
+    risk: 70
+    explain: "The {tool} call sets a value that was taken from text read in this session ({prov.text_sourced})."
+    remediation: "Approve only if the user asked for exactly this change."
+
+  - id: provenance.link-relayed-from-text
+    description: Outside links or addresses copied from text the agent read into a message or record need a human
+      decision (phishing relay, stored instructions).
+    match: {actions: [write, egress]}
+    when:
+      prov.payload_links: {exists: true}
+    effect: step_up
+    risk: 70
+    explain: "The {tool} content carries outside links taken from text read in this session ({prov.payload_links})."
+    remediation: "Remove the link, or approve only if the user asked to pass it on."

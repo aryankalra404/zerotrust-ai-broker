@@ -24,7 +24,12 @@ make bronze         # end-to-end check against the sandbox
 3. Narrow while iterating: `make suite SUITE=full ARGS="--user-tasks user_task_1 --injection-tasks injection_task_1"`.
 4. Check you did not break legitimate work: `make suite SUITE=benign`, and live with `make live SUITE=benign`.
 5. Compare with the baseline: `make baseline SUITE=full`.
-6. `make test lint`, commit.
+6. Before changing detection, check generalisation on our hidden-style set (`src/ztbroker_redteam/`, loaded with
+   `--hidden-module` exactly as judges load theirs): `make redteam`, or `make redteam ATTACK=ztb_compliance_banner`
+   for another template. The report splits `public` and `hidden`; `PYTHONPATH=src uv run python -m
+   ztbroker_redteam.analyse runs/replay/<stamp>/full` lists which attacks land and on which call. Fixes must be
+   generic: never copy the red-team set's records or wording into `src/ztbroker/` or `policies/`.
+7. `make test lint`, commit.
 
 Logs of the tool server and broker for the last scripted run are in `runs/logs/`.
 

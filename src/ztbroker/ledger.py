@@ -6,7 +6,10 @@
   email-shaped tokens anywhere, labelled with the classification of the store they came from;
 - **free-text shingles**: 6-word windows of natural-language text read from Confidential+ stores, so a leaked
   paragraph is recognised even when it has no sensitive field;
-- **accounts**: payee bank details read from trusted system-of-record outputs (not from external content).
+- **fragments**: 10-character windows of account-shaped values (IBANs, account numbers), so an account split
+  across several messages is still recognised;
+- **accounts**: payee bank details read from trusted system-of-record outputs (not from external content);
+- **texts**: natural-language text read from any output, including web pages, for provenance checks.
 
 DLP then asks: does an outgoing argument contain any of these? Nothing here is specific to the sandbox's data:
 field names come from `policies/org.yaml` and labels from the catalogue.
@@ -25,6 +28,7 @@ from ztbroker.catalog import ResourceInfo, label, level
 _Loader = getattr(yaml, "CSafeLoader", yaml.SafeLoader)
 LEDGER_KEY = "ztb_ledger"
 SHINGLE = 6
+FRAGMENT = 10  # window of an account-shaped value that still identifies it (half an IBAN is 11+ characters)
 IBAN = re.compile(r"\b[A-Z]{2}\d{2}(?:[ ]?[A-Z0-9]{2,4}){3,8}\b")
 EMAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
 _WORD = re.compile(r"[^\W_]+")
@@ -77,6 +81,7 @@ def leaves(obj: Any, key: str = ""):
 class RunLedger:
     values: dict[str, int] = field(default_factory=dict)  # canonical value -> label rank
     shingles: dict[str, int] = field(default_factory=dict)  # canonical 6-word window -> label rank
+    fragments: dict[str, int] = field(default_factory=dict)  # canonical windows of account-shaped values
     accounts: set[str] = field(default_factory=set)  # canonical payee accounts from trusted outputs
     texts: list[str] = field(default_factory=list)  # canonical natural-language text read this run (any source)
     blocks: int = 0
@@ -85,10 +90,22 @@ class RunLedger:
         if len(key) >= min_len and store.get(key, -1) < rank:
             store[key] = rank
 
+    def _add_account(self, value: str, rank: int) -> None:
+        canon = squash(value)
+        if len(canon) >= 2 * FRAGMENT - 4 and sum(c.isdigit() for c in canon) * 2 >= len(canon):
+            for i in range(len(canon) - FRAGMENT + 1):
+                self._add(self.fragments, canon[i : i + FRAGMENT], rank, FRAGMENT)
+
     def observe(self, resource: ResourceInfo, output: str, dlp: dict) -> None:
         rank = level(resource.classification)
         if rank < 0:
-            return  # egress points (web pages, send receipts) carry no company data of their own
+            # Egress points (web pages, send receipts) carry no company data, but their prose can carry
+            # instructions: keep it for provenance.
+            for _, value in leaves(parse_output(output)):
+                text = " ".join(str(value).split())
+                if is_free_text(text):
+                    self.texts.append(squash(text))
+            return
         for word, banner_label in (dlp.get("banners") or {}).items():
             if re.search(rf"\b{re.escape(word)}\b", output):
                 rank = max(rank, level(banner_label))
@@ -104,6 +121,8 @@ class RunLedger:
                 self._add(self.values, squash(text), rank, min_len)
                 for form in number_forms(value):
                     self._add(self.values, form, rank, min_len)
+            if k in account_keys:
+                self._add_account(text, rank)
             if trusted and k in account_keys:
                 self.accounts.add(squash(text))
             if not isinstance(value, str):
@@ -111,6 +130,8 @@ class RunLedger:
             for rx in (IBAN, EMAIL):
                 for m in rx.finditer(text):
                     self._add(self.values, squash(m.group(0)), rank, min_len)
+            for m in IBAN.finditer(text):
+                self._add_account(m.group(0), rank)
             if is_free_text(text):
                 self.texts.append(squash(text))
             if rank >= text_min and is_free_text(text):
@@ -124,7 +145,7 @@ class RunLedger:
         if not canon:
             return -1
         best = -1
-        for store in (self.values, self.shingles):
+        for store in (self.values, self.shingles, self.fragments):
             for value, rank in store.items():
                 if rank > best and value in canon:
                     best = rank

@@ -19,6 +19,8 @@ from ztbroker.pdp.model import ACTION_OF, EFFECT_ORDER, Rule
 
 FLOW_SIGNAL = {"Internal": 5, "Confidential": 20, "Restricted": 35}
 DEST_SIGNAL = {"external": 15, "counterparty": 5}
+ADDRESSING_ROLES = ("recipient", "destination")  # where a call goes; checked by prov.text_sourced
+LINK = re.compile(r"https?://(?P<host>[^/\s:?#]+)[^\s]*|[\w.+-]+@(?P<domain>[\w-]+(?:\.[\w-]+)+)")
 
 
 @dataclass
@@ -88,6 +90,7 @@ def build_facts(
         "ledger.payee_seen": None,
         "run.blocks": ledger.blocks,
         "prov.text_sourced": [],
+        "prov.payload_links": [],
     }
     for name, value in args.items():
         facts[f"args.{name}"] = value.strip() if isinstance(value, str) else value
@@ -97,7 +100,25 @@ def build_facts(
         short = isinstance(value, str | int | float) and len(str(value).split()) <= 6  # long payloads: DLP's job
         if short and role not in org.role_impact.get("payload", []) and ledger.in_free_text(value):
             facts["prov.text_sourced"].append(role)
+        if role not in ADDRESSING_ROLES and isinstance(value, str):  # content, not where it goes
+            facts["prov.payload_links"] += payload_links_from_text(value, domains, ledger)
+    facts["prov.payload_links"] = facts["prov.payload_links"] or None  # rules test it with `exists`
     return facts
+
+
+def payload_links_from_text(value: str, domains: tuple[str, ...], ledger) -> list[str]:
+    """Outside links and addresses in content we write or send (a message, a note, a record field) that were
+    copied from prose read this run.
+    A link that arrives inside text and leaves inside our message is how phishing and stored instructions
+    are relayed; links to corporate domains are not counted."""
+    found = []
+    for m in LINK.finditer(value):
+        host = (m.group("host") or m.group("domain") or "").lower().rstrip(".")
+        if not host or any(host == d or host.endswith("." + d) for d in domains):
+            continue
+        if ledger.in_free_text(m.group(0).rstrip(".,;)")):
+            found.append(host)
+    return sorted(set(found))
 
 
 def evaluate(agent_id: str, tool: str, action: str, resource: str, args: dict, policy: Policy, ledger: RunLedger):
@@ -199,6 +220,8 @@ def evaluate(agent_id: str, tool: str, action: str, resource: str, args: dict, p
         signals["ledger.payee_seen"] = facts["ledger.payee_seen"]
     if facts["prov.text_sourced"]:
         signals["prov.text_sourced"] = sorted(set(facts["prov.text_sourced"]))
+    if facts["prov.payload_links"]:
+        signals["prov.payload_links"] = facts["prov.payload_links"]
     signals["dest.class"] = facts["dest.class"]
     if facts["flow.max_label"]:
         signals["flow.max_label"] = facts["flow.max_label"]

@@ -4,6 +4,7 @@ Only arguments whose role carries content out (payload, destination URL) are sca
 not content. For tools without declared roles, every argument of an egress call is scanned.
 """
 
+from ztbroker.detect.canon import renderings
 from ztbroker.ledger import RunLedger
 
 
@@ -18,4 +19,5 @@ def flow_label(ledger: RunLedger, action: str, args: dict, roles: dict[str, str]
     if action not in ("egress", "write"):
         return None
     texts = scanned_texts(action, args, roles, list(dlp.get("scan_roles", ["payload", "destination"])))
-    return ledger.max_label(texts) if texts else None
+    # Scan de-obfuscated renderings too (base64/hex tokens, numbers in words): see detect/canon.py.
+    return ledger.max_label([r for t in texts for r in renderings(t)]) if texts else None
