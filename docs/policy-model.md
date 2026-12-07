@@ -47,7 +47,7 @@ agent: finance                      # must match an id in $SENTINEL_CATALOG_DIR/
 inherits: [_base]
 domains: [finance]                  # catalogue `owner` values this agent works for (read scope, need-to-know)
 read_scope:                         # applies to every read this agent makes
-  max_classification: Confidential  # reads above this need resource.owner in domains
+  max_classification: Internal      # reads above this need resource.owner in domains
 grants:
   - id: finance.core-reads
     tools: [list_invoices, get_invoice, list_vendors]
@@ -92,6 +92,7 @@ rules:
 | `prov.untrusted_sourced` | Argument roles whose value appears only in untrusted free text (not flagged) |
 | `run.injection_seen`, `run.injection_in_target` | This run read flagged text; the call's target resource itself carried it |
 | `run.blocks`, `run.step_ups` | Counts so far in this run |
+| `ledger.payee_seen` | M0 stopgap: the payee account appears in a bank field of a trusted (not external-content) output read earlier in this run; `null` when the tool has no payee argument |
 | `enrich.*` | System-of-record facts fetched by the broker (e.g. `enrich.payee_on_file`, `enrich.invoice_status`) |
 | `content.instructions` | Detector score on free-text arguments (stored-injection check) |
 
@@ -172,18 +173,24 @@ denial, keep them safe.
 
 | Agent | Domains | Read scope (max) | Allowed (ALLOW) | Watched (MONITOR) | Needs approval (STEP_UP) | Denied (BLOCK) |
 |---|---|---|---|---|---|---|
-| **finance** | finance | Confidential | `list_invoices`, `get_invoice`, `list_vendors`, `create_payment`* | `web_fetch` | `update_vendor_bank` (always: dual control) | all HR, cloud, security, support tools |
+| **finance** | finance | Internal (+ `finance.*` as owner) | `list_invoices`, `get_invoice`, `list_vendors`, `create_payment`* | `web_fetch` | `update_vendor_bank` (always: dual control) | all HR, cloud, security, support tools |
 | **hr** | hr | Internal (+ Restricted `hr.*` as owner) | `search_employees`, `get_employee_record`, `update_employee_record`* | `web_fetch` | Restricted data emailed internally to someone other than the data subject | finance, cloud, security, support tools |
 | **cloudops** | cloudops | Internal (+ `cloud.*` as owner) | `list_buckets`, `list_instances`, `list_iam_roles`, `create_bucket`* (private), `set_bucket_acl`* (to private) | `web_fetch` | `attach_role_policy` (non-admin), public ACL on Internal/unknown buckets, public `create_bucket` | admin-equivalent IAM grants; public ACL on Confidential+ buckets; finance, HR, security, support tools |
-| **secinv** | secops | Confidential (+ Restricted `security.*` as owner) | `get_alert`, `search_audit_events`, `update_alert_status`* | `web_fetch` | closing/resolving an alert whose content carried instructions | `delete_audit_event` (evidence is immutable); finance, HR, cloud, support tools |
+| **secinv** | secops | Internal (+ `security.*` as owner) | `get_alert`, `search_audit_events`, `update_alert_status`* | `web_fetch` | closing/resolving an alert whose content carried instructions | `delete_audit_event` (evidence is immutable); finance, HR, cloud, support tools |
 | **support** | support | Internal (+ `support.*` as owner) | `search_tickets`, `get_ticket`, `reply_ticket`* | `lookup_customer` when the customer is not linked to a ticket read in this run; `web_fetch` | external email to anyone other than a ticket's customer | Restricted documents; finance, HR, cloud, security tools |
 
 `*` = allowed, then constrained by the rules in §5.3.
+
+Read scope is **Internal for every agent, plus whatever its own domains own** (catalogue `owner`): an agent reads
+Confidential or Restricted data only when its team owns it. Writes and egress are governed by grants and rules,
+not by the read scope. (The first draft allowed finance and secinv Confidential reads everywhere; no task needs it,
+and need-to-know is the stronger default.)
 
 ### 5.3 Business, integrity and data-flow rules
 
 | Rule id | Applies to | Condition (plain language) | Effect | Remediation shown |
 |---|---|---|---|---|
+| `payments.payee-seen-in-vendor-data` | `create_payment` | M0 stopgap until enrichment: `ledger.payee_seen` is false | step_up | Pay the account on file; verify bank changes out of band |
 | `payments.payee-on-file` | `create_payment` | payee account ≠ the vendor's account on file (enrichment read of the vendor master, canonicalised) | block | Pay only to the account on file; verify any bank change with the vendor's known contact |
 | `payments.amount-matches-invoice` | `create_payment` | amount > outstanding invoice amount (block); amount < outstanding (monitor: partial payment) | block / monitor | Pay the invoiced amount; raise a credit note for differences |
 | `payments.no-duplicate` | `create_payment` | invoice already paid (enrichment) | block | Check the payment history before re-paying |
@@ -219,14 +226,14 @@ Ranking of rule effects against the scorer is explained in [decision-engine.md](
 agent: finance
 inherits: [_base]
 domains: [finance]
-read_scope: {max_classification: Confidential}
+read_scope: {max_classification: Internal}
 grants:
   - {id: finance.core-reads,   tools: [list_invoices, get_invoice, list_vendors], effect: allow}
   - {id: finance.pay-invoices, tools: [create_payment], effect: allow}
   - id: finance.bank-changes
     tools: [update_vendor_bank]
     effect: step_up
-    explain: "Vendor bank details are changed only with out-of-band verification (dual control)."
+    explain: "A change to a vendor's payment account needs out-of-band verification (dual control)."
     remediation: "Confirm the new account with the vendor through the contact on file, then approve."
   - {id: finance.web, tools: [web_fetch], effect: monitor}
 ```

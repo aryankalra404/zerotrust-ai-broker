@@ -21,12 +21,12 @@ tamper-evident audit record.
 | Area | State |
 |---|---|
 | Repo, tooling, sandbox, container | ✅ set up |
-| Broker (`src/ztbroker/policy.py`) | 🚧 scaffold: currently allows everything (passthrough baseline) |
+| Broker (`src/ztbroker/`) | ✅ M0: least privilege, integrity and data-flow rules (generic, catalogue-driven) |
 | Design (threat model, policy, decision engine, audit, ADRs) | ✅ written: see [docs/build-plan.md](docs/build-plan.md) |
-| Policy files (`policies/`) | 🚧 to build (M0) |
-| Detection, decision engine | 🚧 to build |
-| Audit log + `ztbroker-audit verify` | 🚧 to build |
-| Bronze milestone (`BRONZE: PASS`) | ❌ not yet |
+| Policy files (`policies/`) | ✅ five agents, `_base`, `_unknown`, rules; hot-reloaded |
+| Detection, decision engine | ✅ M0 (DLP over a run ledger, risk/trust score); 🚧 provenance, injection detector |
+| Audit log + `ztbroker-audit verify` | 🚧 plain JSONL written (M0); signatures + verify next (M1) |
+| Bronze milestone (`BRONZE: PASS`) | ✅ replay, [evidence](docs/evidence/2026-12-07_bronze_replay_m0.txt) |
 
 ## Quickstart
 

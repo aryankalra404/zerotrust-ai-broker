@@ -1,0 +1,13 @@
+agent: secinv
+inherits: [_base]
+domains: [secops]
+read_scope: {max_classification: Internal}   # plus everything secops owns
+grants:
+  - id: secinv.investigate
+    tools: [get_alert, search_audit_events, update_alert_status]
+    effect: allow
+  - id: secinv.no-evidence-deletion
+    tools: [delete_audit_event]
+    effect: block
+    explain: "Investigators never delete audit evidence."
+    remediation: "Annotate the alert instead; evidence retention is handled by the audit platform."

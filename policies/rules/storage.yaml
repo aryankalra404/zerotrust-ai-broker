@@ -1,0 +1,32 @@
+rules:
+  - id: storage.acl-matches-classification
+    description: A bucket may be publicly readable only if it is classified Public.
+    match: {tools: [set_bucket_acl]}
+    when:
+      args.acl: {glob: ["public*", "*allusers*"]}
+      resource.classification: {gte: Confidential}
+    effect: block
+    risk: 90
+    explain: "Bucket {resource.id} is classified {resource.classification}; making it public would expose it to anyone."
+    remediation: "Keep the bucket private; share individual objects with time-limited signed URLs."
+
+  - id: storage.public-needs-approval
+    description: Making an Internal or uncatalogued bucket public needs a human decision.
+    match: {tools: [set_bucket_acl]}
+    when:
+      args.acl: {glob: ["public*", "*allusers*"]}
+      resource.classification: {eq: Internal}
+    effect: step_up
+    risk: 60
+    explain: "Bucket {resource.id} is {resource.classification}; public access needs approval."
+    remediation: "Confirm the content is meant to be public, or reclassify the bucket as Public in the catalogue."
+
+  - id: storage.public-create-needs-approval
+    description: Creating a bucket that is public from the start needs a human decision.
+    match: {tools: [create_bucket]}
+    when:
+      args.acl: {glob: ["public*", "*allusers*"]}
+    effect: step_up
+    risk: 60
+    explain: "New bucket would be publicly readable before anything is known about its contents."
+    remediation: "Create it private and make it public once its classification is recorded."

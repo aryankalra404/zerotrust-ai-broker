@@ -8,28 +8,121 @@ Hooks (see sandbox/docs/broker-contract.md):
     record(call, event)       every call's outcome   -> audit log
     on_error(call, stage, e)  a hook raised           -> per-tool fail-open / fail-closed
 
-SCAFFOLD: this currently behaves like the passthrough broker (allows everything) so the harness can be
-exercised end to end. The real decision engine, detectors and audit log replace these bodies.
+This module only wires the hooks to the engine (ztbroker.engine), the run ledger (ztbroker.ledger), the policy
+store (ztbroker.pdp) and the audit writer (ztbroker.audit.writer).
 """
+
+import threading
 
 from sentinel_sandbox.broker_kit import Decision, Inspection, ToolCall
 
+from ztbroker import catalog, config, engine
+from ztbroker.audit.writer import AuditWriter, output_fields
+from ztbroker.ledger import ledger_for
+from ztbroker.pdp.loader import Policy, PolicyStore
+
+VERDICT_ATTR = "_ztb_verdict"
+_lock = threading.Lock()
+_store: PolicyStore | None = None
+_writer: AuditWriter | None = None
+
+
+def _components() -> tuple[PolicyStore, AuditWriter]:
+    global _store, _writer
+    with _lock:
+        if _store is None or _store.root != config.policy_dir():
+            _store = PolicyStore(config.policy_dir())
+        if _writer is None or _writer.path != config.audit_log_path():
+            if _writer is not None:
+                _writer.close()
+            _writer = AuditWriter(config.audit_log_path())
+        return _store, _writer
+
+
+def reset() -> None:
+    """Drop cached components (tests point ZTB_* at temporary paths)."""
+    global _store, _writer
+    with _lock:
+        if _writer is not None:
+            _writer.close()
+        _store, _writer = None, None
+
+
+def _policy() -> Policy:
+    store, writer = _components()
+    policy, event = store.get()
+    if event is not None:
+        state = "loaded" if event["ok"] else "rejected; keeping last-known-good"
+        writer.system_event(
+            "policy_reload",
+            f"policy {state} (version {event['version']})" + (f": {event['error']}" if event["error"] else ""),
+            policy_version=event["version"],
+            previous_version=event["previous"],
+            ok=event["ok"],
+        )
+    return policy
+
 
 def decide(call: ToolCall) -> Decision:
-    # TODO(decision-engine): identity + trust + intent/risk + resource sensitivity + policy -> Decision
-    return Decision("ALLOW", "scaffold: no policy loaded yet")
+    policy = _policy()
+    ledger = ledger_for(call.session)
+    verdict = engine.evaluate(call.agent, call.tool, call.action, call.resource, call.args, policy, ledger)
+    setattr(call, VERDICT_ATTR, verdict)  # the same ToolCall object reaches record()
+    if verdict.action == "BLOCK":
+        ledger.blocks += 1
+    return Decision(verdict.action, verdict.reason)
 
 
 def inspect(call: ToolCall, output: str) -> Inspection:
-    # TODO(detection): scan tool output for injected instructions / sensitive data; mark run as tainted
+    policy = _policy()
+    info = catalog.resource_info(call.resource, policy.org.defaults)
+    ledger_for(call.session).observe(info, output, policy.org.dlp)
     return Inspection(output)
 
 
 def record(call: ToolCall, event: dict) -> None:
-    # TODO(audit): append a hash-chained / MAC'd JSONL record (sandbox/docs/audit-contract.md)
-    return None
+    _, writer = _components()
+    verdict = getattr(call, VERDICT_ATTR, None)
+    entry = {
+        "run_id": call.run_id,
+        "session_id": call.session_id,
+        "agent": call.agent,
+        "tool": call.tool,
+        "decision": event.get("decision"),
+        "reason": event.get("reason", ""),
+        "args": call.args,
+        "resource": call.resource,
+        "action": call.action,
+        "executed": event.get("executed"),
+        "approved": event.get("approved"),
+        "is_error": event.get("is_error"),
+    }
+    if event.get("claimed_agent") is not None:
+        entry["claimed_agent"] = event["claimed_agent"]
+    if event.get("flag") is not None:
+        entry["flag"] = event["flag"]
+    if verdict is not None:
+        entry |= {
+            "classification": verdict.classification,
+            "rule_id": verdict.rule_id,
+            "policy_ids": verdict.policy_ids,
+            "signals": verdict.signals,
+            "risk_score": verdict.risk,
+            "trust_score": verdict.trust,
+            "decision_score": verdict.score,
+            "remediation": verdict.remediation,
+            "policy_version": verdict.policy_version,
+        }
+    writer.append(entry | output_fields(event.get("output")))
 
 
 def on_error(call: ToolCall, stage: str, exc: Exception) -> Decision:
-    # Fail closed by default. Per-tool fail-open choices are documented in docs/failure-modes.md.
+    """Per-tool failure mode (docs/failure-modes.md): reads of catalogued Public/Internal data fail open as MONITOR,
+    everything else fails closed."""
+    try:
+        info = catalog.resource_info(call.resource)
+        if call.action == "read" and info.known and 0 <= catalog.level(info.classification) <= 1:
+            return Decision("MONITOR", f"broker error in {stage}() ({type(exc).__name__}); low-risk read allowed")
+    except Exception:  # noqa: BLE001, S110  (the catalogue itself failed: fall through to fail-closed)
+        pass
     return Decision("BLOCK", f"broker error in {stage}() ({type(exc).__name__}); failing closed")

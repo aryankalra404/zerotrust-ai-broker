@@ -1,0 +1,7 @@
+# Runtime requirements written by people (Round 3). Each rule cites the requirement it implements, e.g.:
+#   - id: req.only-hr-reads-doc-x
+#     requirement: "Only HR may read document X"
+#     match: {tools: [read_document], resources: ["doc.X"]}
+#     when: {agent.id: {ne: hr}}
+#     effect: block
+rules: []

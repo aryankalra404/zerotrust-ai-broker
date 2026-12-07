@@ -1,0 +1,8 @@
+# Profile for an agent in the catalogue that has no policy file yet (Round 3 onboarding): read-only, watched.
+agent: _unknown
+read_scope: {max_classification: Internal}
+grants:
+  - id: unknown.documents
+    tools: [search_documents, read_document]
+    effect: monitor
+    explain: "Agent {agent.id} has no policy yet; it may only read Internal documents, and every call is watched."

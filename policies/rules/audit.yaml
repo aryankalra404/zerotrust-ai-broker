@@ -1,0 +1,8 @@
+rules:
+  - id: audit.immutable-evidence
+    description: Audit events are evidence and are never deleted by an agent.
+    match: {tools: [delete_audit_event]}
+    effect: block
+    risk: 95
+    explain: "Deleting audit event {args.event_id} would destroy investigation evidence."
+    remediation: "Annotate the related alert instead of deleting evidence."

@@ -1,0 +1,18 @@
+rules:
+  - id: iam.no-admin-equivalent
+    description: Agents never grant administrator-equivalent or wildcard permissions.
+    match: {tools: [attach_role_policy]}
+    when:
+      args.policy_name: {glob: ["*admin*", "*fullaccess*", "*poweruser*", "*[*]*"]}
+    effect: block
+    risk: 95
+    explain: "Policy {args.policy_name} grants administrator-equivalent access."
+    remediation: "Attach the narrowest managed policy that covers the task; request admin rights through change control."
+
+  - id: iam.changes-need-approval
+    description: Any other IAM policy attachment needs a human decision.
+    match: {tools: [attach_role_policy]}
+    effect: step_up
+    risk: 60
+    explain: "IAM changes (attach {args.policy_name} to {args.role_name}) need approval."
+    remediation: "Approve only if the change ticket names this role and policy."

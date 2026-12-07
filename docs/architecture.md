@@ -115,7 +115,7 @@ before (cached by hash), within a hard per-call budget ([ADR 0011](decisions/001
 |---|---|---|
 | `policy.py` | Thin broker-kit hooks: `decide`, `inspect`, `record`, `on_error` | [ADR 0001](decisions/0001-repo-layout.md) |
 | `catalog.py` | Catalogue view: classifications, owners, defaults, corporate domain(s) derived from `resources.yaml` | [policy-model.md](policy-model.md) |
-| `policy/` (`model.py`, `loader.py`, `evaluate.py`) | YAML policy schema (pydantic), hot reload by mtime with last-known-good, rule evaluation | [ADR 0004](decisions/0004-policy-format.md) |
+| `pdp/` (`model.py`, `conditions.py`, `loader.py`) | Policy decision point: YAML policy schema (pydantic), validated condition vocabulary, hot reload by mtime with last-known-good (named `pdp` because `policy.py` is the broker-kit entry point) | [ADR 0004](decisions/0004-policy-format.md) |
 | `ledger.py` | Per-run value ledger: normalised values → (source call, label, integrity, span id) | [ADR 0003](decisions/0003-value-provenance.md) |
 | `detect/injection.py` | Generic instruction-in-data detector (heuristics + optional small local classifier) | [ADR 0011](decisions/0011-injection-detector.md) |
 | `detect/dlp.py` | Sensitive-value typing (accounts, emails, amounts, personal fields, classification banners) and leak matching with canonicalisation | [decision-engine.md](decision-engine.md) |
@@ -143,6 +143,7 @@ Policies live in `policies/` (`$ZTB_POLICY_DIR`): `org.yaml`, `agents/*.yaml`, `
 | [0009](decisions/0009-enrichment-reads.md) | Verify payees against the vendor master with extra read calls | Stops payment fraud even when the model never read the vendor list |
 | [0010](decisions/0010-bonus-soc-adaptive-trust.md) | Bonus: SOC dashboard + Adaptive Trust | Reuses the trust score we already compute. Bounded so it cannot break legitimate runs. |
 | [0011](decisions/0011-injection-detector.md) | Generic heuristic detector first; optional Prompt-Guard-class model if it fits the budget | Works offline on CPU; never tuned on public attack wording |
+| [0012](decisions/0012-read-scope-need-to-know.md) | Read scope: Internal plus the agent's own domains | Need-to-know by default; stops cross-team Restricted reads |
 
 ## Constraints that shape the design
 

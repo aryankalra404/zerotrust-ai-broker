@@ -1,0 +1,13 @@
+rules:
+  # M0 stopgap until enrichment reads (ADR 0009): the payee must be an account seen in system-of-record data
+  # earlier in this run. M4 replaces it with payments.payee-on-file (vendor master lookup by the broker).
+  - id: payments.payee-seen-in-vendor-data
+    description: Payments go only to bank accounts that appear in system-of-record data.
+    match: {tools: [create_payment]}
+    when:
+      ledger.payee_seen: {is_false: true}
+    effect: step_up
+    risk: 70
+    explain: "Payee account was not found in any vendor record read in this session."
+    remediation: "Look up the vendor's account on file and pay that account; verify bank changes out of band."
+

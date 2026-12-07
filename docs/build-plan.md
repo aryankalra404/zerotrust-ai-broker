@@ -25,7 +25,7 @@ Build the smallest slice of the real architecture (no throwaway code):
 
 1. `catalog.py`: classification/owner/external lookups with defaults for unknown resources; corporate domain(s)
    parsed from the catalogue's `egress.email` description.
-2. `policy/model.py` + `policy/loader.py`: load `policies/org.yaml`, `agents/*.yaml`, `rules/*.yaml` (schema of
+2. `pdp/model.py` + `pdp/loader.py` (built as `pdp/`, since `policy.py` is the hook module): load `policies/org.yaml`, `agents/*.yaml`, `rules/*.yaml` (schema of
    policy-model §3, with a subset of operators). Write the five agent files, `_base`, `_unknown`, and these rules:
    `storage.acl-matches-classification`, `storage.public-needs-approval`, `dataflow.no-confidential-external`,
    `dataflow.restricted-internal-only`, `egress.web-no-sensitive-in-url`, `audit.immutable-evidence`,

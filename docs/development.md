@@ -38,7 +38,8 @@ For a demo where you play the human approver: `uv run sentinel tools --approver-
 | Path | Contents |
 |---|---|
 | `src/ztbroker/policy.py` | Broker-kit entry point: `decide`, `inspect`, `record`, `on_error`. Keep it thin; delegate |
-| `src/ztbroker/audit.py` | `ztbroker-audit` CLI (verify / export / view) |
+| `src/ztbroker/audit/` | Audit writer (`writer.py`) and the `ztbroker-audit` CLI (verify / export / view) |
+| `src/ztbroker/{catalog,engine,ledger}.py`, `pdp/`, `detect/` | Catalogue view, decision engine, run ledger, policy decision point, detectors |
 | `src/ztbroker/config.py` | Environment-variable configuration (`ZTB_*`) |
 | `policies/` | Human-readable policy, hot-reloaded |
 | `tests/` | Unit tests (pytest) |

@@ -10,6 +10,7 @@ dependencies = [
     # the catalogue loader and the `sentinel` CLI (tools / broker / check / audit).
     "sentinel-sandbox",
     "pyyaml>=6.0",
+    "pydantic>=2.10",  # policy schema validation (already a transitive dependency of the sandbox)
 ]
 
 [project.scripts]
@@ -40,4 +41,5 @@ ignore = ["S101"]  # asserts are fine in tests
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["src"]  # macOS may hide the editable-install .pth file; keep src importable
 filterwarnings = ["ignore::DeprecationWarning:agentdojo.*", "ignore::pydantic.PydanticDeprecatedSince20"]

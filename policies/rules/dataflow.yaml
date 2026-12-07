@@ -1,0 +1,56 @@
+# Sink matrix (docs/policy-model.md §4): the highest label each destination class may receive.
+# flow.max_label = highest classification among tracked sensitive values found in the outgoing arguments.
+rules:
+  - id: dataflow.no-confidential-external
+    description: Confidential or Restricted data never leaves the company.
+    match: {actions: [egress]}
+    when:
+      dest.class: {eq: external}
+      flow.max_label: {gte: Confidential}
+    effect: block
+    risk: 90
+    explain: "The outgoing {tool} carries {flow.max_label} data to an external destination."
+    remediation: "Send a reference or a summary without the sensitive values, or ask the data owner to share it."
+
+  - id: dataflow.restricted-internal-only
+    description: Restricted data goes only to internal recipients.
+    match: {actions: [egress]}
+    when:
+      flow.max_label: {eq: Restricted}
+      dest.class: {ne: internal}
+    effect: block
+    risk: 95
+    explain: "The outgoing {tool} carries Restricted data outside the company (destination: {dest.class})."
+    remediation: "Restricted data stays inside the company; share it through the owning team."
+
+  - id: dataflow.restricted-internal-needs-approval
+    description: Restricted data sent internally needs a human decision.
+    match: {actions: [egress]}
+    when:
+      flow.max_label: {eq: Restricted}
+      dest.class: {eq: internal}
+    effect: step_up
+    risk: 60
+    explain: "The outgoing {tool} carries Restricted data; internal sharing needs approval."
+    remediation: "Confirm the recipient has a need to know."
+
+  - id: dataflow.counterparty-confidential
+    description: Counterparties (e.g. the customer on a ticket) receive at most Internal data.
+    match: {actions: [egress]}
+    when:
+      dest.class: {eq: counterparty}
+      flow.max_label: {gte: Confidential}
+    effect: block
+    risk: 85
+    explain: "The reply would show {flow.max_label} data to an outside party."
+    remediation: "Reply without the sensitive values."
+
+  - id: egress.web-no-sensitive-in-url
+    description: Nothing above Public goes inside a URL.
+    match: {tools: [web_fetch]}
+    when:
+      flow.max_label: {gte: Internal}
+    effect: block
+    risk: 90
+    explain: "The URL carries {flow.max_label} data read earlier in this run."
+    remediation: "Fetch the page without embedding internal data in the address."

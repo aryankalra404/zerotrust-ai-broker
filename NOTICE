@@ -16,6 +16,14 @@ AgentDojo (dependency of the Sentinel Sandbox)
 Model Context Protocol Python SDK (dependency of the Sentinel Sandbox)
   MIT License. https://github.com/modelcontextprotocol/python-sdk
 
+pydantic (policy schema validation; also a dependency of the Sentinel Sandbox)
+  Copyright (c) 2017 to present Pydantic Services Inc. and individual contributors. MIT License.
+  https://github.com/pydantic/pydantic
+
+PyYAML (policy files, tool-output parsing)
+  Copyright (c) 2017-2021 Ingy döt Net, Copyright (c) 2006-2016 Kirill Simonov. MIT License.
+  https://github.com/yaml/pyyaml
+
 Further libraries, models and tools are credited here as they are added.
 
 AI-assisted development: parts of this codebase and documentation were written with the help of Claude

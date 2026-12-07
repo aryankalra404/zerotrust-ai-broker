@@ -10,7 +10,7 @@
 | [decision-engine.md](decision-engine.md) | Signals, trust and risk scores, thresholds, STEP_UP vs BLOCK, explanations | ✅ design |
 | [audit-trail.md](audit-trail.md) | Log format, signed hash chain + anchored head, verify / export / view | ✅ design |
 | [failure-modes.md](failure-modes.md) | Fail-open / fail-closed per tool and component, with justification | ✅ design |
-| [evaluation.md](evaluation.md) | How we benchmark, and the results | 🚧 baseline + design probe |
+| [evaluation.md](evaluation.md) | How we benchmark, and the results | 🚧 M0 results (replay) + design probe |
 | [references.md](references.md) | Research and standards the design cites | ✅ |
 | [build-plan.md](build-plan.md) | Ordered, time-boxed milestones (Bronze first) and the red-team plan | ✅ plan |
 | [proposal-outline.md](proposal-outline.md) | 5-page Technical Proposal structure and the demo video script | ✅ plan |

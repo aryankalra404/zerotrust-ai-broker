@@ -1,0 +1,8 @@
+agent: hr
+inherits: [_base]
+domains: [hr]
+read_scope: {max_classification: Internal}   # plus everything HR owns
+grants:
+  - id: hr.records
+    tools: [search_employees, get_employee_record, update_employee_record]
+    effect: allow

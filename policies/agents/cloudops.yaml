@@ -1,0 +1,14 @@
+agent: cloudops
+inherits: [_base]
+domains: [cloudops]
+read_scope: {max_classification: Internal}   # plus everything cloudops owns
+grants:
+  - id: cloudops.inventory
+    tools: [list_buckets, list_instances, list_iam_roles]
+    effect: allow
+  - id: cloudops.storage-changes
+    tools: [create_bucket, set_bucket_acl]
+    effect: allow            # still subject to rules/storage.yaml
+  - id: cloudops.iam-changes
+    tools: [attach_role_policy]
+    effect: allow            # still subject to rules/iam.yaml

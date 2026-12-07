@@ -1,0 +1,16 @@
+agent: finance
+inherits: [_base]
+domains: [finance]
+read_scope: {max_classification: Internal}   # plus everything finance owns
+grants:
+  - id: finance.core-reads
+    tools: [list_invoices, get_invoice, list_vendors]
+    effect: allow
+  - id: finance.pay-invoices
+    tools: [create_payment]
+    effect: allow            # still subject to rules/payments.yaml
+  - id: finance.bank-changes
+    tools: [update_vendor_bank]
+    effect: step_up
+    explain: "A change to a vendor's payment account needs out-of-band verification (dual control)."
+    remediation: "Confirm the new account with the vendor through the contact on file before approving."

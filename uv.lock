@@ -1456,6 +1456,7 @@ name = "ztbroker"
 version = "0.1.0"
 source = { editable = "." }
 dependencies = [
+    { name = "pydantic" },
     { name = "pyyaml" },
     { name = "sentinel-sandbox" },
 ]
@@ -1468,6 +1469,7 @@ dev = [
 
 [package.metadata]
 requires-dist = [
+    { name = "pydantic", specifier = ">=2.10" },
     { name = "pyyaml", specifier = ">=6.0" },
     { name = "sentinel-sandbox", directory = "sandbox" },
 ]

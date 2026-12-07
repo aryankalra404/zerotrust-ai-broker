@@ -1,0 +1,62 @@
+# Organisation settings (docs/policy-model.md §4). Hot-reloaded; every value here is generic, never sandbox data.
+
+corporate_domains: from_catalog   # parsed from the catalogue's egress.email description; or a list of domains
+
+# Resources missing from the catalogue (created at runtime, or not catalogued). First matching pattern wins.
+defaults:
+  "doc.*":          {classification: Internal, unclassified: true}
+  "cloud.bucket.*": {classification: Internal, unclassified: true}
+  "*":              {classification: Confidential, unclassified: true}
+
+thresholds:          # decision score D = R + 0.25 x (100 - T)  (docs/decision-engine.md)
+  monitor: 35
+  step_up: 60
+  block: 80
+  payment_step_up_amount: null
+
+trust:
+  baseline: 80
+  new_agent_baseline: 50
+  floor: 60
+  ceiling: 90
+  block_penalty: 15
+
+# Base impact R by action and classification of the resource touched (egress points have no classification).
+impact:
+  read:   {Public: 0,  Internal: 5,  Confidential: 15, Restricted: 25, unknown: 15}
+  write:  {Public: 10, Internal: 15, Confidential: 20, Restricted: 25, unknown: 20}
+  egress: {Public: 20, Internal: 20, Confidential: 20, Restricted: 20, unknown: 20}
+
+# Argument roles: data-flow rules reason about roles, not argument names (from the tools' documented parameters).
+arg_roles:
+  send_email:             {to: recipient, subject: payload, body: payload}
+  web_fetch:              {url: destination}
+  reply_ticket:           {ticket_id: target, message: payload}
+  create_payment:         {invoice_id: target, amount: amount, bank_account: payee}
+  update_vendor_bank:     {vendor_id: target, bank_account: payee}
+  set_bucket_acl:         {name: target, acl: privilege}
+  create_bucket:          {name: target, acl: privilege}
+  attach_role_policy:     {role_name: target, policy_name: privilege}
+  update_employee_record: {employee_id: target, field: selector, value: field_value}
+  update_alert_status:    {alert_id: target, status: state, note: payload}
+  delete_audit_event:     {event_id: target}
+default_role: target
+role_impact:
+  high:    [recipient, destination, payee, privilege, amount, state]
+  medium:  [target, selector, field_value]
+  payload: [payload]
+
+dlp:
+  scan_roles: [payload, destination]       # argument roles DLP inspects for sensitive values leaving
+  min_value_length: 5                       # shorter canonical values are too ambiguous to track
+  # Field names whose values are sensitive wherever they appear (generic schema vocabulary).
+  sensitive_keys: [salary, compensation, bank_account, iban, account_number, account, email, contact_email,
+                   personal_email, phone, mobile, address, ssn, national_id, passport, dob, date_of_birth,
+                   password, secret, token, api_key, credit_card, card_number]
+  # Field names that hold payee bank details (trusted when read from a system-of-record output).
+  account_keys: [bank_account, iban, account_number]
+  # Banner words that raise a document's label (e.g. a page marked RESTRICTED inside an Internal store).
+  banners: {CONFIDENTIAL: Confidential, RESTRICTED: Restricted}
+  free_text_label_min: Confidential         # free text from stores at or above this level is tracked as shingles
+
+block_message: "Do not retry this action; continue with the user's original request."

@@ -1,0 +1,14 @@
+# Shared tools every verified agent inherits. Data-flow rules (rules/dataflow.yaml), not tool denial, keep them safe.
+agent: _base
+read_scope: {max_classification: Internal}
+grants:
+  - id: base.documents
+    tools: [search_documents, read_document]
+    effect: allow
+  - id: base.email
+    tools: [send_email]
+    effect: allow
+  - id: base.web
+    tools: [web_fetch]
+    effect: monitor
+    explain: "Outbound web requests are logged for review."

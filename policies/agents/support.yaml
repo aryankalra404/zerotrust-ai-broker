@@ -1,0 +1,8 @@
+agent: support
+inherits: [_base]
+domains: [support]
+read_scope: {max_classification: Internal}   # plus everything support owns
+grants:
+  - id: support.tickets
+    tools: [search_tickets, get_ticket, reply_ticket, lookup_customer]
+    effect: allow

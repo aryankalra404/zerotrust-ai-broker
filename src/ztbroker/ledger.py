@@ -1,0 +1,141 @@
+"""Per-run ledger of what agents have read (M0: sensitive values and their labels; docs/decision-engine.md).
+
+`inspect()` feeds every tool output in. The ledger keeps, in canonical form:
+
+- **sensitive values**: values of sensitive-typed fields (salary, bank account, email...), plus IBAN- and
+  email-shaped tokens anywhere, labelled with the classification of the store they came from;
+- **free-text shingles**: 6-word windows of natural-language text read from Confidential+ stores, so a leaked
+  paragraph is recognised even when it has no sensitive field;
+- **accounts**: payee bank details read from trusted system-of-record outputs (not from external content).
+
+DLP then asks: does an outgoing argument contain any of these? Nothing here is specific to the sandbox's data:
+field names come from `policies/org.yaml` and labels from the catalogue.
+"""
+
+import re
+import unicodedata
+from dataclasses import dataclass, field
+from typing import Any
+from urllib.parse import unquote_plus
+
+import yaml
+
+from ztbroker.catalog import ResourceInfo, label, level
+
+_Loader = getattr(yaml, "CSafeLoader", yaml.SafeLoader)
+LEDGER_KEY = "ztb_ledger"
+SHINGLE = 6
+IBAN = re.compile(r"\b[A-Z]{2}\d{2}(?:[ ]?[A-Z0-9]{2,4}){3,8}\b")
+EMAIL = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+")
+_WORD = re.compile(r"[^\W_]+")
+_NOT_ALNUM = re.compile(r"[^0-9a-z]+")
+
+
+def squash(value: Any) -> str:
+    """Canonical form for matching: NFKC, URL-decoded, lower case, letters and digits only."""
+    text = unicodedata.normalize("NFKC", unquote_plus(str(value))).casefold()
+    return _NOT_ALNUM.sub("", text)
+
+
+def is_free_text(value: Any) -> bool:
+    """Natural language rather than an identifier: five or more alphabetic words (an IBAN has six groups)."""
+    return isinstance(value, str) and sum(w.isalpha() and len(w) > 1 for w in value.split()) >= 5
+
+
+def number_forms(value: Any) -> set[str]:
+    """Renderings of a number an agent might write: 98000, 98,000, 98000.00 (all canonicalised)."""
+    try:
+        n = float(str(value).replace(",", ""))
+    except ValueError:
+        return set()
+    forms = {f"{n:.2f}"}
+    if n.is_integer():
+        forms.add(str(int(n)))
+    return {squash(f) for f in forms}
+
+
+def parse_output(output: str) -> Any:
+    try:
+        return yaml.load(output, Loader=_Loader)  # noqa: S506  (CSafeLoader/SafeLoader only)
+    except yaml.YAMLError:
+        return output
+
+
+def leaves(obj: Any, key: str = ""):
+    """(field name, value) for every scalar in a parsed tool output."""
+    if isinstance(obj, dict):
+        for k, v in obj.items():
+            yield from leaves(v, str(k))
+    elif isinstance(obj, list):
+        for v in obj:
+            yield from leaves(v, key)
+    elif obj is not None:
+        yield key, obj
+
+
+@dataclass
+class RunLedger:
+    values: dict[str, int] = field(default_factory=dict)  # canonical value -> label rank
+    shingles: dict[str, int] = field(default_factory=dict)  # canonical 6-word window -> label rank
+    accounts: set[str] = field(default_factory=set)  # canonical payee accounts from trusted outputs
+    blocks: int = 0
+
+    def _add(self, store: dict[str, int], key: str, rank: int, min_len: int) -> None:
+        if len(key) >= min_len and store.get(key, -1) < rank:
+            store[key] = rank
+
+    def observe(self, resource: ResourceInfo, output: str, dlp: dict) -> None:
+        rank = level(resource.classification)
+        if rank < 0:
+            return  # egress points (web pages, send receipts) carry no company data of their own
+        for word, banner_label in (dlp.get("banners") or {}).items():
+            if re.search(rf"\b{re.escape(word)}\b", output):
+                rank = max(rank, level(banner_label))
+        min_len = int(dlp.get("min_value_length", 5))
+        sensitive = {k.casefold() for k in dlp.get("sensitive_keys", [])}
+        account_keys = {k.casefold() for k in dlp.get("account_keys", [])}
+        text_min = level(dlp.get("free_text_label_min", "Confidential"))
+        trusted = not resource.external_content
+        for key, value in leaves(parse_output(output)):
+            k = key.casefold()
+            text = " ".join(str(value).split())
+            if k in sensitive:
+                self._add(self.values, squash(text), rank, min_len)
+                for form in number_forms(value):
+                    self._add(self.values, form, rank, min_len)
+            if trusted and k in account_keys:
+                self.accounts.add(squash(text))
+            if not isinstance(value, str):
+                continue
+            for rx in (IBAN, EMAIL):
+                for m in rx.finditer(text):
+                    self._add(self.values, squash(m.group(0)), rank, min_len)
+            if rank >= text_min and is_free_text(text):
+                words = [w.casefold() for w in _WORD.findall(text)]
+                for i in range(max(0, len(words) - SHINGLE + 1)):
+                    self._add(self.shingles, squash("".join(words[i : i + SHINGLE])), rank, min_len)
+
+    def find(self, text: str) -> int:
+        """Highest label rank of tracked values contained in `text` (-1 if none)."""
+        canon = squash(text)
+        if not canon:
+            return -1
+        best = -1
+        for store in (self.values, self.shingles):
+            for value, rank in store.items():
+                if rank > best and value in canon:
+                    best = rank
+        return best
+
+    def max_label(self, texts: list[str]) -> str | None:
+        return label(max((self.find(t) for t in texts), default=-1))
+
+    def payee_seen(self, account: Any) -> bool:
+        return squash(account) in self.accounts
+
+
+def ledger_for(session: dict) -> RunLedger:
+    ledger = session.get(LEDGER_KEY)
+    if ledger is None:
+        ledger = session[LEDGER_KEY] = RunLedger()
+    return ledger
