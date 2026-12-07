@@ -1,4 +1,4 @@
-# ADR 0014: Injection detector and output sanitiser as built (M5)
+# ADR 0015: Injection detector and output sanitiser as built (M5)
 
 - **Status:** accepted
 - **Date:** 2026-12-08

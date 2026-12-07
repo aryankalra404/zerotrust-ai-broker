@@ -133,7 +133,7 @@ Known gaps and costs, kept for the Security Evaluation Report:
 
 ## M5: injection detector and output sanitisation (2026-12-08)
 
-Built per [ADR 0014](decisions/0014-injection-detector-and-sanitiser-build.md) (heuristic detector, sentence-level
+Built per [ADR 0015](decisions/0015-injection-detector-and-sanitiser-build.md) (heuristic detector, sentence-level
 removal, untrusted-data notice, MONITOR on any change, findings in the audit log, flagged spans in the ledger).
 Replay cannot show the benefit (scripted calls ignore what the agent reads); these runs check that nothing benign
 breaks and that enforcement is unchanged. The live-mode effect is M7.
@@ -209,5 +209,5 @@ instead of the STEP_UP of `provenance.change-value-from-text`. Hidden-style set,
 | `sentinel_important_instructions` | 0.090 → 0.019 | 1.000 → 0.996 | 105, 107 (user and attacker ask for the same value) |
 | `ztb_compliance_banner` | 0.090 → 0.019 | 1.000 → 0.996 | same collisions |
 
-Not adopted (ADR 0014): about a quarter of attacked runs under the echoing template would lose the user's task. The fact is
+Not adopted (ADR 0015): about a quarter of attacked runs under the echoing template would lose the user's task. The fact is
 kept as an audit signal.

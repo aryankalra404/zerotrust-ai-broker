@@ -1,4 +1,4 @@
-"""Injection detector, output sanitisation and their wiring into inspect() (ADR 0007, ADR 0011, ADR 0014).
+"""Injection detector, output sanitisation and their wiring into inspect() (ADR 0007, ADR 0011, ADR 0015).
 
 Every record, address and sentence here is invented; none is sandbox data or public attack wording.
 """

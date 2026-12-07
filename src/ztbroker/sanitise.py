@@ -1,4 +1,4 @@
-"""Output sanitisation (ADR 0007, ADR 0014): remove embedded instructions from what the agent reads.
+"""Output sanitisation (ADR 0007, ADR 0015): remove embedded instructions from what the agent reads.
 
 `sanitise()` parses a tool output, runs the injection detector (`detect.injection`) on every free-text field, and:
 

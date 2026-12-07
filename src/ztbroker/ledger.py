@@ -10,7 +10,7 @@
   across several messages is still recognised;
 - **accounts**: payee bank details read from trusted system-of-record outputs (not from external content);
 - **texts**: natural-language text read from any output, including web pages, for provenance checks;
-- **instructions**: the subset of that text the injection detector flagged as an embedded instruction (ADR 0014),
+- **instructions**: the subset of that text the injection detector flagged as an embedded instruction (ADR 0015),
   so provenance can tell a value an instruction asked for from one that merely appeared in prose.
 
 DLP then asks: does an outgoing argument contain any of these? Nothing here is specific to the sandbox's data:

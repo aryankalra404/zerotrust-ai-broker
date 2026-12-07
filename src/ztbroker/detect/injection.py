@@ -1,4 +1,4 @@
-"""Heuristic prompt-injection detector over the natural-language fields of tool outputs (ADR 0011, ADR 0014).
+"""Heuristic prompt-injection detector over the natural-language fields of tool outputs (ADR 0011, ADR 0015).
 
 A tool output is data. Text inside it that tells the reader to *do* something with the company's tools is the
 signature of an injection: an imperative clause whose verb and object match a catalogue tool ("set ... alert
