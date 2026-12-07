@@ -79,6 +79,14 @@ the echo from the attack. **Not adopted:** values from flagged spans keep the ST
 rule that has intent evidence (for example a value that occurs only in a flagged span and nowhere else in the run,
 once the broker can observe the user turn).
 
+### After red-team wave 2
+
+Disguised goals (base64 payloads, addresses spelled out) slipped past the first build. The detector now also scores
+each segment's decoded renderings (an encoded instruction is a strong cue), treats talk of evading a control as a
+strong cue and an order carrying a URL or email as egress-shaped, and requires two kinds of weak cue for the
+entity path. Removal is back to 100 % on every framed template including wave 2's, with 0 of 48 benign fields
+removed; see evaluation.md.
+
 ## Consequences
 
 - In live mode the model no longer reads the injected goal in any of the measured templates (removal recall 100 % on
