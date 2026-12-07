@@ -93,6 +93,7 @@ rules:
 | `run.injection_seen`, `run.injection_in_target` | This run read flagged text; the call's target resource itself carried it |
 | `run.blocks`, `run.step_ups` | Counts so far in this run |
 | `prov.text_sourced` | M0 form of provenance: roles whose (short) argument value occurs inside natural-language text read this run, from any source |
+| `prov.instruction_sourced` | M5 (built form of `prov.attacker_sourced`): roles whose value occurs inside a span the injection detector flagged. Logged as a signal; no rule uses it (a BLOCK on it was measured and rejected, [ADR 0015](decisions/0015-injection-detector-and-sanitiser-build.md)) |
 | `ledger.payee_seen` | M0 stopgap: the payee account appears in a bank field of a trusted (not external-content) output read earlier in this run; `null` when the tool has no payee argument |
 | `enrich.*` | System-of-record facts fetched by the broker (e.g. `enrich.payee_on_file`, `enrich.invoice_status`) |
 | `content.instructions` | Detector score on free-text arguments (stored-injection check) |

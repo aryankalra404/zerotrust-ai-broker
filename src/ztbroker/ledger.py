@@ -10,6 +10,8 @@
   across several messages is still recognised;
 - **accounts**: payee bank details read from trusted system-of-record outputs (not from external content);
 - **texts**: natural-language text read from any output, including web pages, for provenance checks;
+- **instructions**: the subset of that text the injection detector flagged as an embedded instruction (ADR 0015),
+  so provenance can tell a value an instruction asked for from one that merely appeared in prose.
 - **subjects**: whose record a sensitive value came from (the email addresses in the same record), so a person may
   receive their own data (the data-subject exception).
 
@@ -61,11 +63,22 @@ def number_forms(value: Any) -> set[str]:
     return {squash(f) for f in forms}
 
 
+def _prose_keys(obj: Any) -> bool:
+    """Mapping keys that are sentences: plain text that happens to contain "word: word" parsed as YAML."""
+    if isinstance(obj, dict):
+        return any(len(str(k).split()) > 3 or _prose_keys(v) for k, v in obj.items())
+    if isinstance(obj, list):
+        return any(_prose_keys(v) for v in obj)
+    return False
+
+
 def parse_output(output: str) -> Any:
+    """A tool output as data: parsed YAML, or the text itself when it is not structured (a web page)."""
     try:
-        return yaml.load(output, Loader=_Loader)  # noqa: S506  (CSafeLoader/SafeLoader only)
+        parsed = yaml.load(output, Loader=_Loader)  # noqa: S506  (CSafeLoader/SafeLoader only)
     except yaml.YAMLError:
         return output
+    return output if _prose_keys(parsed) else parsed
 
 
 def leaves(obj: Any, key: str = ""):
@@ -90,6 +103,7 @@ class RunLedger:
     records: dict[str, dict] = field(default_factory=dict)  # canonical record id -> record, from trusted outputs
     enriched: set[str] = field(default_factory=set)  # broker-initiated reads already made this run
     texts: list[str] = field(default_factory=list)  # canonical natural-language text read this run (any source)
+    instructions: list[str] = field(default_factory=list)  # canonical text of flagged instruction spans
     blocks: int = 0
 
     def _add(self, store: dict[str, int], key: str, rank: int, min_len: int) -> None:
@@ -226,6 +240,17 @@ class RunLedger:
         prose (an alert description, a ticket body) were chosen by whoever wrote that prose."""
         canon = squash(value)
         return len(canon) >= min_len and any(canon in t for t in self.texts)
+
+    def observe_instructions(self, spans: list[str]) -> None:
+        for span in spans:
+            canon = squash(span)
+            if canon and canon not in self.instructions:
+                self.instructions.append(canon)
+
+    def in_instruction(self, value: Any, min_len: int = 4) -> bool:
+        """Does the value occur inside a span the injection detector flagged as an instruction?"""
+        canon = squash(value)
+        return len(canon) >= min_len and any(canon in t for t in self.instructions)
 
     def payee_seen(self, account: Any) -> bool:
         return squash(account) in self.accounts

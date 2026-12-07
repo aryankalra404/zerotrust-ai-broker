@@ -26,6 +26,7 @@ FACTS = {
     "ledger.payee_seen",
     "run.blocks",
     "prov.text_sourced",
+    "prov.instruction_sourced",
     "prov.payload_links",
     "payment.payee_on_file",
 }

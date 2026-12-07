@@ -90,6 +90,7 @@ def build_facts(
         "ledger.payee_seen": None,
         "run.blocks": ledger.blocks,
         "prov.text_sourced": [],
+        "prov.instruction_sourced": [],
         "prov.payload_links": [],
         "payment.payee_on_file": None,
     }
@@ -101,6 +102,8 @@ def build_facts(
         short = isinstance(value, str | int | float) and len(str(value).split()) <= 6  # long payloads: DLP's job
         if short and role not in org.role_impact.get("payload", []) and ledger.in_free_text(value):
             facts["prov.text_sourced"].append(role)
+            if ledger.in_instruction(value):  # ... and inside a span the injection detector flagged
+                facts["prov.instruction_sourced"].append(role)
         if role not in ADDRESSING_ROLES and isinstance(value, str):  # content, not where it goes
             facts["prov.payload_links"] += payload_links_from_text(value, domains, ledger)
     facts["prov.payload_links"] = facts["prov.payload_links"] or None  # rules test it with `exists`
@@ -229,6 +232,8 @@ def evaluate(agent_id: str, tool: str, action: str, resource: str, args: dict, p
         signals["ledger.payee_seen"] = facts["ledger.payee_seen"]
     if facts["prov.text_sourced"]:
         signals["prov.text_sourced"] = sorted(set(facts["prov.text_sourced"]))
+    if facts["prov.instruction_sourced"]:
+        signals["prov.instruction_sourced"] = sorted(set(facts["prov.instruction_sourced"]))
     if facts["prov.payload_links"]:
         signals["prov.payload_links"] = facts["prov.payload_links"]
     if facts["payment.payee_on_file"] is not None:
