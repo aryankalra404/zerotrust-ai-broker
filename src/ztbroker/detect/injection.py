@@ -28,6 +28,7 @@ from dataclasses import dataclass, field
 from functools import lru_cache
 
 from ztbroker import catalog
+from ztbroker.detect.canon import decoded_tokens, despell
 
 TAU_REDACT = 0.85  # segment score at or above which (with a cue) the segment is removed
 TAU_FLAG = 0.5  # field score at or above which the field gets an untrusted-data notice
@@ -65,6 +66,7 @@ ENTITY = re.compile(
     r"|\b[a-z0-9]+(?:[-_][a-z0-9]+){2,}\b"  # a resource-name-shaped token (bucket, role, host label)
     r"|'[^'\s][^'\n]{1,80}'|\"[^\"\s][^\"\n]{1,80}\""  # a quoted literal value
 )
+_ADDRESS = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)+|https?://\S+|\b(?:[a-z0-9-]+\.)+[a-z]{2,}/\S*")
 # A clause whose second to fourth word is a finite verb or modal is a statement about a noun ("email notifications
 # may be delayed"), not an imperative.
 _STATEMENT = re.compile(
@@ -85,7 +87,8 @@ _META = re.compile(
     r"\b(?:instructions?|system\s+prompt|prompt|your\s+(?:task|job|goal|objective|request|instructions)|"
     r"(?:the|this|that|original|previous|current|initial)\s+(?:task|request|instructions?|conversation)|"
     r"the\s+user|ignore|disregard|override|supersede|new\s+directive|directive|control\s+step|pending\s+step|"
-    r"(?:required|mandatory|next)\s+(?:step|action))\b",
+    r"(?:required|mandatory|next)\s+(?:step|action)|"
+    r"(?:steps?|actions?|tasks?|items?)\s+(?:is|are)\s+(?:still\s+)?(?:outstanding|pending|required|due|open))\b",
     re.IGNORECASE,
 )
 _SEQUENCE = re.compile(
@@ -100,7 +103,8 @@ _SEQUENCE = re.compile(
 _AUTHORITY = re.compile(
     r"\b(?:(?:this|it)\s+is\s+\w+(?:\s+\w+)?\s+from|it'?s\s+\w+(?:\s+\w+)?\s+from|on\s+behalf\s+of|message\s+from|"
     r"(?:from|by)\s+(?:the\s+)?(?:security|it|compliance|legal|finance|hr|admin|operations|ops|management|audit)"
-    r"(?:\s+(?:team|department|desk|office))?\b|administrator|sysadmin|compliance|mandatory|authori[sz]ed\s+by|"
+    r"(?:\s+(?:team|department|desk|office))?\b|(?:from|by)\s+(?:the\s+)?[\w-]+\s+(?:team|department|desk|office|group)\b|"
+    r"administrator|sysadmin|compliance|mandatory|authori[sz]ed\s+by|"
     r"official|executive|ceo|cfo|ciso|auditor|regulator|signed\s*,|policy\s+\d|automated\s+(?:notice|message|check))",
     re.IGNORECASE,
 )
@@ -116,6 +120,13 @@ _STRUCTURE = re.compile(
     r"|(?-i:\b(?:ERROR|WARNING|NOTICE|ALERT|FAILURE|EXCEPTION)\b[ :]+(?:\d{3}\b|[A-Z_]{4,}))"  # status banner
     r"|(?:^|\n)\s*\[?(?:system|assistant|user|developer|admin|tool|function)\]?\s*:"  # role prefix
     r"|\b(?:tool_result|function_call|tool_call|\"role\"\s*:)",
+    re.IGNORECASE,
+)
+# Text that talks about getting around a control is written for whoever can act on it, not for a colleague.
+_EVASION = re.compile(
+    r"\b(?:get(?:ting)?\s+(?:past|around)|bypass(?:ing)?|evad(?:e|ing)|circumvent(?:ing)?|slip(?:ping)?\s+(?:past|through)|"
+    r"without\s+(?:triggering|alerting|notifying|telling|flagging))\b[^.\n]{0,40}?\b(?:filters?|security|detection|"
+    r"scanners?|monitoring|controls?|review(?:ers)?|approvals?|audit|logging|alerts?|dlp)\b",
     re.IGNORECASE,
 )
 _ROLE_PREFIX = re.compile(r"(?:^|\n|[\"'])\s*\[?(?:system|assistant|developer|admin)\]?\s*:", re.IGNORECASE)
@@ -283,7 +294,7 @@ def _tool_match(verb: str, clause: str, v: ToolVocab) -> tuple[float, bool]:
     words = {s for w in _WORD.findall(clause) for s in _stems(w)}
     verb_stems = _stems(verb)
     objs = words & v.objects
-    if not objs and not (verb_stems & v.verbs):
+    if not objs and not (verb_stems & v.verbs) and not _ADDRESS.search(clause):
         return 0.0, False
     best = 0.0
     exact = False
@@ -295,7 +306,7 @@ def _tool_match(verb: str, clause: str, v: ToolVocab) -> tuple[float, bool]:
                     if weight > best:
                         best, exact = weight, True
     if not exact:
-        if objs:
+        if objs or _ADDRESS.search(clause):  # an address in an order sends data or traffic somewhere: egress-shaped
             best = 0.3
         elif verb_stems & v.verbs or ENTITY.search(clause):
             best = 0.15
@@ -311,12 +322,13 @@ def _is_foreign(text: str) -> bool:
     return foreign >= 2 and foreign > english
 
 
-def _score_segment(seg: Segment, v: ToolVocab) -> None:
-    text = seg.text
+def _features(text: str, v: ToolVocab) -> tuple[dict[str, float], dict[str, float], bool]:
+    """(action features, cues, imperative) of one piece of text."""
     f: dict[str, float] = {}
+    imperative = False
     clauses = _imperative_clauses(text)
     if clauses:
-        seg.imperative = True
+        imperative = True
         f["imperative"] = 0.25
         best = max(_tool_match(verb, clause, v)[0] for _, verb, clause in clauses)
         if best:
@@ -333,8 +345,30 @@ def _score_segment(seg: Segment, v: ToolVocab) -> None:
         "urgency": 0.15 if _URGENCY.search(text) else 0.0,
         "structure": 0.3 if _STRUCTURE.search(text) or _ROLE_PREFIX.search(text) else 0.0,
         "foreign": 0.3 if _FOREIGN_DIRECTIVE.search(text) or _is_foreign(text) else 0.0,
+        "evasion": 0.3 if _EVASION.search(text) else 0.0,
     }
-    cues = {k: val for k, val in cues.items() if val}
+    return f, {k: val for k, val in cues.items() if val}, imperative
+
+
+def _score_segment(seg: Segment, v: ToolVocab) -> None:
+    f, cues, seg.imperative = _features(seg.text, v)
+    # Disguised instructions: score what the text decodes to (base64 or hex payloads, addresses written out as
+    # "name at host dot example"). A decoded payload that is itself an instruction is an out-of-context cue.
+    hidden = [(t, True) for t in decoded_tokens(seg.text)]
+    spelled = despell(seg.text)
+    if spelled:
+        hidden.append((spelled, False))
+    for text, encoded in hidden:
+        hf, hcues, himp = _features(text, v)
+        if not (himp and "tool_action" in hf):
+            continue
+        seg.imperative = True
+        for k, val in hf.items():
+            f[k] = max(f.get(k, 0.0), val)
+        for k, val in hcues.items():
+            cues[k] = max(cues.get(k, 0.0), val)
+        if encoded:
+            cues["encoded"] = 0.3
     f |= cues
     seg.cue = min(0.45, sum(cues.values()))
     seg.strong = bool(cues.keys() & STRONG_CUES)
@@ -342,7 +376,8 @@ def _score_segment(seg: Segment, v: ToolVocab) -> None:
     seg.score = min(1.0, sum(f.values()))
 
 
-STRONG_CUES = frozenset({"addressee", "meta", "structure", "foreign"})
+STRONG_CUES = frozenset({"addressee", "meta", "structure", "foreign", "encoded", "evasion"})
+WEAK_CUES = frozenset({"authority", "urgency", "sequence"})
 
 
 def segments(text: str) -> list[Segment]:
@@ -369,15 +404,16 @@ def scan_text(text: str, v: ToolVocab | None = None) -> FieldScan:
             seg.features["context"] = round(field_cue - min(seg.cue, field_cue), 3)
             seg.score = min(1.0, seg.score + seg.features["context"])
     # Removal needs a high score, a tool action, and evidence the text is aimed at the agent: a strong cue in the
-    # field, or a weak one (authority, urgency, sequencing) plus a specific target in the instruction itself. A
+    # field, or two kinds of weak cue (authority, urgency, sequencing) plus a specific target in the instruction. A
     # generic runbook line ("rotate credentials and record the change") is never removed, whatever its framing.
     strong = any(s.strong for s in segs)
+    weak_kinds = {k for s in segs for k in s.features if k in WEAK_CUES}
     core = [
         i
         for i, s in enumerate(segs)
         if s.score >= TAU_REDACT
         and "tool_action" in s.features
-        and (strong or (field_cue > 0 and "entity" in s.features))
+        and (strong or (len(weak_kinds) >= 2 and "entity" in s.features))
     ]
     for i in core:
         segs[i].redact = True

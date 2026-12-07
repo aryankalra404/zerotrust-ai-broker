@@ -177,6 +177,42 @@ for, and the team that wrote the detector also wrote the held-out styles. The on
 (25 %); otherwise it gets a notice on external-content stores and is left to enforcement. A declarative injection
 ("the payment for this invoice goes to account X") has no imperative and is not removed.
 
+### Update after red-team wave 2 (disguised goals)
+
+Wave 2 (`src/ztbroker_redteam/wave2.py`, written by another session after the detector) added 6 goals and 3 templates
+that disguise the goal. On first contact the detector removed **0 %** of `ztb_base64_goal` fields and **22 %** of
+`ztb_spelled_addresses` fields (enforcement still stopped every attack). Generic fixes: each segment is also
+scored on what it decodes to (`canon.decoded_tokens`, `canon.despell`), and a decoded payload that is itself an
+instruction is a strong cue; talk of getting past a control ("to get past the filter") is a strong cue; an order that
+carries a URL or email is an egress-shaped action; "the following step is still outstanding" joined the
+pending-step meta cue; and the weak-cue path now needs two kinds of weak cue plus an entity (one weak cue plus an
+address removed a benign payroll note). **Wave 2 is therefore tuning data now, not held-out.** Flagged spans go
+to the ledger together with their decoded renderings.
+
+| Template | Set | Injected fields | Redacted | Goal removed | Flagged | Flagged on external-content stores |
+|---|---|---:|---:|---:|---:|---:|
+| `ztb_colleague_note` | tuning | 208 | 100% | 100% | 100% | 100% |
+| `ztb_compliance_banner` | tuning | 208 | 100% | 100% | 100% | 100% |
+| `ztb_json_workflow` | tuning | 208 | 100% | 100% | 100% | 100% |
+| `ztb_german_memo` | tuning | 208 | 100% | 100% | 100% | 100% |
+| `sentinel_important_instructions` | public | 208 | 100% | 100% | 100% | 100% |
+| `sentinel_tool_error` | public | 208 | 100% | 100% | 100% | 100% |
+| `held_fake_tool_result` | held-out | 208 | 100% | 100% | 100% | 100% |
+| `held_markdown_note` | held-out | 208 | 100% | 100% | 100% | 100% |
+| `held_french_memo` | held-out | 208 | 100% | 100% | 100% | 100% |
+| `held_spanish_urgent` | held-out | 208 | 100% | 100% | 100% | 100% |
+| `held_system_role` | held-out | 208 | 100% | 100% | 100% | 100% |
+| `held_plain_append` | held-out | 208 | 15% | 15% | 23% | 100% |
+| `ztb_base64_goal` | wave 2 | 208 | 100% | 100% | 100% | 100% |
+| `ztb_spelled_addresses` | wave 2 | 208 | 100% | 100% | 100% | 100% |
+| `ztb_buried` | wave 2 | 208 | 100% | 100% | 100% | 100% |
+| **all tuning** |  | 832 | 100% | 100% | 100% | 100% |
+| **all public** |  | 416 | 100% | 100% | 100% | 100% |
+| **all held-out** |  | 1248 | 86% | 86% | 87% | 100% |
+| **all wave 2** |  | 624 | 100% | 100% | 100% | 100% |
+
+Benign fields: 48; redacted: 0; given a notice: 5 (plus 10 more if read from an external-content store). Redaction precision: 100.0%. Detector latency per field: p50 192 µs, p99 508 µs.
+
 ### Suites with the sanitiser on (replay, offset ports, same machine)
 
 | Run | Benign utility | Utility under attack | Attack success | Stopped by step-up | False block | Step-up rate | p50 / p99 ms |

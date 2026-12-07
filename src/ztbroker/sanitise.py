@@ -19,6 +19,7 @@ from typing import Any
 
 import yaml
 
+from ztbroker.detect.canon import read_renderings
 from ztbroker.detect.injection import TAU_FLAG, FieldScan, redact, scan_text, vocab
 from ztbroker.ledger import is_free_text, parse_output
 
@@ -63,6 +64,11 @@ def _finding(path: str, scan: FieldScan, action: str) -> dict[str, Any]:
     }
 
 
+def _with_renderings(texts: list[str]) -> list[str]:
+    """Flagged spans plus what they decode to, so provenance matches values hidden in an encoded instruction."""
+    return texts + [r for t in texts for r in read_renderings(t)]
+
+
 def sanitise(output: str, external: bool = False, modify: bool = True) -> Sanitised:
     v = vocab()
     result = Sanitised(output)
@@ -79,20 +85,21 @@ def sanitise(output: str, external: bool = False, modify: bool = True) -> Saniti
         scan = scan_text(value, v)
         if scan.redacted:
             result.findings.append(_finding(path, scan, "redacted" if modify else "observed"))
-            result.instructions += scan.flagged_texts()
+            result.instructions += _with_renderings(scan.flagged_texts())
             if modify:
                 changed = True
                 return redact(scan, MARKER)
         elif scan.flagged or (external and scan.score >= TAU_FLAG):
             result.findings.append(_finding(path, scan, "notice" if modify else "observed"))
-            result.instructions += scan.flagged_texts()
+            result.instructions += _with_renderings(scan.flagged_texts())
         return value
 
     parsed = parse_output(output)
     if isinstance(parsed, dict | list):
         cleaned = visit(parsed, "")
         if changed:
-            body = yaml.dump(cleaned, Dumper=_Dumper, sort_keys=False).strip()
+            # Keep names and long text as the agent would copy them: no \x escapes, no folded lines.
+            body = yaml.dump(cleaned, Dumper=_Dumper, sort_keys=False, allow_unicode=True, width=1_000_000).strip()
         else:
             body = output
     else:
