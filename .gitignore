@@ -30,3 +30,4 @@ sandbox/.sentinel/
 
 # Audit signing keys (docs/audit-trail.md): never commit
 .ztbroker/
+docs/report/*.html
