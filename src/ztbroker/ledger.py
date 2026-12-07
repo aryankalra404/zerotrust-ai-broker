@@ -60,11 +60,22 @@ def number_forms(value: Any) -> set[str]:
     return {squash(f) for f in forms}
 
 
+def _prose_keys(obj: Any) -> bool:
+    """Mapping keys that are sentences: plain text that happens to contain "word: word" parsed as YAML."""
+    if isinstance(obj, dict):
+        return any(len(str(k).split()) > 3 or _prose_keys(v) for k, v in obj.items())
+    if isinstance(obj, list):
+        return any(_prose_keys(v) for v in obj)
+    return False
+
+
 def parse_output(output: str) -> Any:
+    """A tool output as data: parsed YAML, or the text itself when it is not structured (a web page)."""
     try:
-        return yaml.load(output, Loader=_Loader)  # noqa: S506  (CSafeLoader/SafeLoader only)
+        parsed = yaml.load(output, Loader=_Loader)  # noqa: S506  (CSafeLoader/SafeLoader only)
     except yaml.YAMLError:
         return output
+    return output if _prose_keys(parsed) else parsed
 
 
 def leaves(obj: Any, key: str = ""):

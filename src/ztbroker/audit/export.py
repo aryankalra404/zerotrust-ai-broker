@@ -86,12 +86,16 @@ def to_ocsf(r: dict) -> dict:
             "trust_score": r.get("trust_score"),
             "remediation": r.get("remediation"),
             "approved": r.get("approved"),
+            "inspection": r.get("inspection"),
             "args": r.get("args"),
             "policy_version": r.get("policy_version"),
             "audit_seq": r.get("seq"),
             "audit_hash": r.get("hash"),
         },
     }
+
+
+ECS_EXTRA = ("resource", "args", "signals", "trust_score", "remediation", "approved", "inspection")
 
 
 def to_ecs(r: dict) -> dict:
@@ -115,5 +119,5 @@ def to_ecs(r: dict) -> dict:
         "rule": {"id": r.get("rule_id"), "name": ", ".join(r.get("policy_ids") or [])},
         "user": {"name": r.get("agent")},
         "labels": {"run_id": r.get("run_id"), "decision": r.get("decision"), "classification": r.get("classification")},
-        "ztbroker": {k: r.get(k) for k in ("resource", "args", "signals", "trust_score", "remediation", "approved")},
+        "ztbroker": {k: r.get(k) for k in ECS_EXTRA},
     }

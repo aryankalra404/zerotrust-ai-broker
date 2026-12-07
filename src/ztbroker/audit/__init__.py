@@ -55,6 +55,10 @@ def _card(r: dict) -> str:
         f"args      {json.dumps(r.get('args') or {}, ensure_ascii=False)}",
         "reason    " + textwrap.fill(str(r.get("reason", "")), 100, subsequent_indent=" " * 10),
     ]
+    if r.get("inspection"):
+        found = r["inspection"].get("findings") or []
+        summary = ", ".join(f"{f.get('field')}: {f.get('action')} ({f.get('score')})" for f in found)
+        lines.append(f"output    {summary or r['inspection'].get('degraded', '')}")
     if r.get("remediation"):
         lines.append("fix       " + textwrap.fill(str(r["remediation"]), 100, subsequent_indent=" " * 10))
     lines.append(f"executed  {r.get('executed')}   policy {r.get('policy_version')}   hash {str(r.get('hash'))[:16]}…")
