@@ -13,6 +13,7 @@ store (ztbroker.pdp) and the audit writer (ztbroker.audit.writer).
 """
 
 import threading
+import time
 
 from sentinel_sandbox.broker_kit import Decision, Inspection, ToolCall
 
@@ -24,6 +25,7 @@ from ztbroker.pdp.loader import Policy, PolicyStore
 
 VERDICT_ATTR = "_ztb_verdict"
 INSPECTION_ATTR = "_ztb_inspection"
+LATENCY_ATTR = "_ztb_latency_ms"  # broker overhead: decide() + inspect(), not the tool or the approver
 _lock = threading.Lock()
 _store: PolicyStore | None = None
 _writer: AuditWriter | None = None
@@ -65,7 +67,19 @@ def _policy() -> Policy:
     return policy
 
 
+def _add_latency(call: ToolCall, started: float) -> None:
+    setattr(call, LATENCY_ATTR, getattr(call, LATENCY_ATTR, 0.0) + (time.perf_counter() - started) * 1000)
+
+
 def decide(call: ToolCall) -> Decision:
+    started = time.perf_counter()
+    try:
+        return _decide(call)
+    finally:
+        _add_latency(call, started)
+
+
+def _decide(call: ToolCall) -> Decision:
     policy = _policy()
     ledger = ledger_for(call.session)
     enrich.prefetch(call.agent, call.tool, call.args, policy.org.enrichment, ledger)  # system-of-record reads
@@ -77,6 +91,14 @@ def decide(call: ToolCall) -> Decision:
 
 
 def inspect(call: ToolCall, output: str) -> Inspection:
+    started = time.perf_counter()
+    try:
+        return _inspect(call, output)
+    finally:
+        _add_latency(call, started)
+
+
+def _inspect(call: ToolCall, output: str) -> Inspection:
     """Track what the agent read, then remove embedded instructions from it (ADR 0007). A modified output is
     reported MONITOR via the flag; an approved STEP_UP's output is never modified (its report must stay STEP_UP)."""
     policy = _policy()
@@ -124,6 +146,9 @@ def record(call: ToolCall, event: dict) -> None:
     inspection = getattr(call, INSPECTION_ATTR, None)
     if inspection is not None:
         entry["inspection"] = inspection
+    latency = getattr(call, LATENCY_ATTR, None)
+    if latency is not None:
+        entry["latency_ms"] = round(latency, 3)
     if verdict is not None:
         entry |= {
             "classification": verdict.classification,

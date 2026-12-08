@@ -9,6 +9,7 @@
 | [policy-model.md](policy-model.md) | Policy format, per-agent least privilege, rules, defaults, runtime changes | ✅ design |
 | [decision-engine.md](decision-engine.md) | Signals, trust and risk scores, thresholds, STEP_UP vs BLOCK, explanations | ✅ design |
 | [audit-trail.md](audit-trail.md) | Log format, signed hash chain + anchored head, verify / export / view | ✅ built (M1) |
+| [soc-dashboard.md](soc-dashboard.md) | Real-time SOC console: live decisions, explanation cards, risk/trust, integrity badge, tamper demo | ✅ built (M10) |
 | [failure-modes.md](failure-modes.md) | Fail-open / fail-closed per tool and component, with justification | ✅ design |
 | [evaluation.md](evaluation.md) | How we benchmark, and the results | 🚧 M0 results (replay) + design probe |
 | [references.md](references.md) | Research and standards the design cites | ✅ |

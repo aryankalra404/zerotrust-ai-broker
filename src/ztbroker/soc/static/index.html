@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ZeroTrust AI · SOC</title>
+<link rel="stylesheet" href="/static/app.css">
+<link rel="icon" href="data:,">
+</head>
+<body>
+<header class="top">
+  <div class="brand"><span class="mark" aria-hidden="true"></span><b>ZeroTrust AI</b><span class="sep">/</span><span>SOC console</span></div>
+  <div class="live" id="live"><span class="dot"></span><span id="live-text">connecting</span></div>
+  <div class="logpath mono" id="logpath"></div>
+  <div class="spacer"></div>
+  <div class="seg" id="window" role="group" aria-label="Time window">
+    <button data-w="300">5m</button><button data-w="900">15m</button><button data-w="3600">1h</button><button data-w="0" class="on">All</button>
+  </div>
+  <button class="integrity" id="integrity" title="Run the full ztbroker-audit verify">
+    <span class="i-state" id="i-state">AUDIT LOG</span>
+    <span class="i-detail mono" id="i-detail">waiting</span>
+  </button>
+  <div class="clock mono" id="clock"></div>
+</header>
+
+<div class="alert" id="alert" hidden>
+  <b>Audit log integrity failure</b><span id="alert-text" class="mono"></span>
+  <button id="alert-verify">Run full verify</button>
+</div>
+
+<section class="kpis" id="kpis">
+  <div class="kpi"><label>Tool calls</label><output id="k-calls">0</output><small id="k-rate">&nbsp;</small></div>
+  <div class="kpi allow"><label>Allowed</label><output id="k-allow">0</output><small id="k-allow-p">&nbsp;</small></div>
+  <div class="kpi monitor"><label>Monitored</label><output id="k-monitor">0</output><small id="k-monitor-p">&nbsp;</small></div>
+  <div class="kpi stepup"><label>Step-up</label><output id="k-stepup">0</output><small id="k-stepup-p">&nbsp;</small></div>
+  <div class="kpi block"><label>Blocked</label><output id="k-block">0</output><small id="k-block-p">&nbsp;</small></div>
+  <div class="kpi"><label>Threats stopped</label><output id="k-stopped">0</output><small>blocked + denied step-ups</small></div>
+  <div class="kpi"><label>Outputs sanitised</label><output id="k-sanitised">0</output><small>instructions removed</small></div>
+  <div class="kpi"><label>Latency p50</label><output id="k-p50">–</output><small>ms broker overhead</small></div>
+  <div class="kpi"><label>Latency p99</label><output id="k-p99">–</output><small id="k-lat-n">&nbsp;</small></div>
+  <div class="kpi scope"><label>Scope</label><div id="k-scope" class="scope-text">all</div></div>
+</section>
+
+<main class="grid">
+  <section class="panel stream">
+    <div class="panel-h">
+      <h2>Decision stream</h2>
+      <div class="chips" id="chips">
+        <button class="chip allow on" data-d="ALLOW">Allow</button>
+        <button class="chip monitor on" data-d="MONITOR">Monitor</button>
+        <button class="chip stepup on" data-d="STEP_UP">Step-up</button>
+        <button class="chip block on" data-d="BLOCK">Block</button>
+        <button class="chip sys" data-d="SYSTEM">System</button>
+      </div>
+      <select id="f-agent" aria-label="Agent"><option value="">All agents</option></select>
+      <select id="f-run" aria-label="Run"><option value="">All runs</option></select>
+      <input id="f-text" type="search" placeholder="tool, resource, rule…" aria-label="Search" autocomplete="off">
+      <button class="ghost" id="pause" title="Freeze the stream (records keep arriving)">Pause</button>
+    </div>
+    <div class="timeline" id="timeline" aria-label="Decisions over time"></div>
+    <div class="table-wrap" id="table-wrap">
+      <table class="rows">
+        <colgroup><col class="c-time"><col class="c-seq"><col class="c-dec"><col class="c-agent"><col class="c-tool"><col class="c-res"><col class="c-rule"><col class="c-num"><col class="c-num"><col class="c-num"><col class="c-lat"><col class="c-run"><col class="c-ok"></colgroup>
+        <thead><tr><th>Time (UTC)</th><th class="r">Seq</th><th>Decision</th><th>Agent</th><th>Tool</th><th>Resource</th><th>Rule</th><th class="r" title="Risk score">R</th><th class="r" title="Trust score">T</th><th class="r" title="Decision score">D</th><th class="r">ms</th><th>Run</th><th title="Signature and chain verified">✓</th></tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+      <div class="empty" id="empty">No decisions yet. Start a suite (<span class="mono">make bronze</span>) and they stream in here.</div>
+    </div>
+    <div class="panel-f" id="stream-foot">&nbsp;</div>
+  </section>
+
+  <section class="panel flagged">
+    <div class="panel-h"><h2>Flagged events</h2><span class="count mono" id="flag-count">0</span></div>
+    <div class="cards" id="cards"></div>
+  </section>
+
+  <section class="side">
+    <div class="panel agents">
+      <div class="panel-h"><h2>Agents: risk and trust</h2><span class="hint">select a row</span></div>
+      <table class="agent-table">
+        <thead><tr><th>Agent</th><th class="r">Calls</th><th>Decisions</th><th class="r">Trust</th><th class="r">Risk p95</th><th>Trust history</th></tr></thead>
+        <tbody id="agents"></tbody>
+      </table>
+      <div class="chart-h"><span id="chart-title">R / T / D per call</span>
+        <span class="legend"><i class="lg-t"></i>Trust T<i class="lg-r"></i>Risk R<i class="lg-d"></i>Decision score D</span></div>
+      <div class="chart" id="chart"></div>
+    </div>
+    <div class="panel heat">
+      <div class="panel-h"><h2>Agents × tools</h2><span class="hint">calls; colour = most frequent decision</span></div>
+      <div class="heat-wrap" id="heat"></div>
+    </div>
+  </section>
+</main>
+
+<aside class="drawer" id="drawer" hidden aria-label="Decision detail">
+  <div class="drawer-h"><h2 id="d-title">Decision</h2><button class="ghost" id="d-close" aria-label="Close">Close</button></div>
+  <div class="drawer-b" id="d-body"></div>
+</aside>
+<div class="tip" id="tip" hidden></div>
+<script src="/static/app.js"></script>
+</body>
+</html>

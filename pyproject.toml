@@ -17,6 +17,8 @@ dependencies = [
 [project.scripts]
 # Audit-log tooling (verify / export / view). Required by the audit contract.
 ztbroker-audit = "ztbroker.audit:main"
+# Real-time SOC console: a separate, read-only process that tails the audit log (ADR 0017).
+ztbroker-dashboard = "ztbroker.soc:main"
 
 [tool.uv.sources]
 sentinel-sandbox = { path = "sandbox", editable = false }
