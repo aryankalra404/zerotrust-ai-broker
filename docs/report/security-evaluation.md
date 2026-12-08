@@ -152,7 +152,8 @@ for the judges' hidden set. The misses and their generic fixes (ADRs 0013 and 00
 
 1. B9: fresh held-out templates in more languages and forms, run before any further tuning.
 2. Live runs with 3 repeats and the second public template.
-3. Adaptive Trust as the bonus item, on top of the SOC dashboard (built: live decisions, cards, integrity badge).
+3. Done: Adaptive Trust (ADR 0020) on top of the SOC dashboard. Per-agent trust moves only the ALLOW / MONITOR line;
+   on all 22 replay templates it changed no step-up, block or false-block number.
 
 *Credits:* Sentinel Sandbox and AgentDojo (MIT), MCP Python SDK, pydantic, PyYAML, cryptography, markdown-it-py.
 Live model: `gemma4:e4b-it-q4_K_M` via Ollama. AI-assisted

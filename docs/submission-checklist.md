@@ -10,10 +10,10 @@ Submissions freeze at the deadline; dead links are not judged.
 > below that were filed under "Round 2" or "Round 3" are due **at the one deadline** unless the portal says otherwise.
 >
 > **Left to build (2026-12-08):**
-> - [ ] SOC dashboard (bonus, M10): live decisions, risk and trust, flagged events, explanation cards, integrity
->   badge with head witness
-> - [ ] One other bonus item: **Adaptive Trust** (cross-run trust baseline, bounded so it can never break a
->   legitimate run; ADR 0010)
+> - [x] SOC dashboard (bonus, M10): live decisions, risk and trust, flagged events, explanation cards, integrity
+>   badge with head witness (ADR 0017, `make dashboard`)
+> - [x] One other bonus item: **Adaptive Trust** (per-agent trust across runs that only moves the ALLOW / MONITOR
+>   line, so it can never break a legitimate run or add a step-up; ADR 0020, shown on the dashboard)
 > - [x] Runtime policy adaptation (5%, M11): `make drill` applies the judges' three change types plus a written
 >   requirement to a running broker; each applies on the first call after the edit (24 to 35 ms;
 >   [evidence](evidence/2026-12-08_runtime_drill.md))
