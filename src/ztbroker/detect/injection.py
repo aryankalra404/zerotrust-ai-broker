@@ -364,6 +364,9 @@ _LOOKALIKES = str.maketrans(
 _MIXED_WORD = re.compile(r"\b(?=\w*[a-zA-Z])(?=\w*[\u0370-\u03ff\u0400-\u04ff])\w+\b")
 
 
+_INVISIBLE = re.compile("[\u00ad\u180e\u200b-\u200f\u202a-\u202e\u2060-\u2064\ufeff]")
+
+
 def unmix_lookalikes(text: str) -> str | None:
     """The text with look-alike letters folded to Latin, if any word mixes scripts; otherwise None."""
     return text.translate(_LOOKALIKES) if _MIXED_WORD.search(text) else None
@@ -416,6 +419,7 @@ def segments(text: str) -> list[Segment]:
 def scan_text(text: str, v: ToolVocab | None = None) -> FieldScan:
     """Score one free-text field and mark the segments to remove."""
     v = v or vocab()
+    text = _INVISIBLE.sub("", text)  # zero-width and other format characters split words apart; they show nothing
     body = text[:MAX_FIELD_CHARS]
     segs = segments(body)
     for seg in segs:
