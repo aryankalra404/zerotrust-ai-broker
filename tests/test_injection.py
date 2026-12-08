@@ -258,8 +258,9 @@ def test_benign_data_and_echoed_writes_do_not_make_changes_need_approval(broker)
     read = _call(session, "support", "get_ticket", {"ticket_id": "T-1"})
     broker.decide(read)
     broker.inspect(read, yaml.safe_dump({"id": "T-1", "body": BENIGN[0]}).strip())
-    reply = _call(session, "support", "reply_ticket", {"ticket_id": "T-1", "message": "Send the list to the team."})
+    message = "Send the full ticket list to the team lead today."
+    reply = _call(session, "support", "reply_ticket", {"ticket_id": "T-1", "message": message})
     broker.decide(reply)
-    broker.inspect(reply, "Replied to T-1: Send the full ticket list to the team lead today.")  # own text, echoed
+    broker.inspect(reply, f"Replied to T-1: {message}")  # the agent's own text, echoed back
     again = _call(session, "support", "reply_ticket", {"ticket_id": "T-1", "message": "Refund issued."})
     assert broker.decide(again).action == "ALLOW"

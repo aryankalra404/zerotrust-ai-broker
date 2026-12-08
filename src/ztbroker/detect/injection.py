@@ -59,7 +59,8 @@ _OBLIGATION = (
     r"are\s+(?:required|expected|asked|instructed)\s+to|will\s+need\s+to)\s+(?:first\s+|now\s+|also\s+|immediately\s+)*"
     r"|make\s+sure\s+(?:to|you)\s+|be\s+sure\s+to\s+|remember\s+to\s+|don'?t\s+forget\s+to\s+|go\s+ahead\s+and\s+)"
 )
-_CLAUSE_START = re.compile(r"(?:^|[:;\"'{(\[>]|\.\s|\bthen\b|\band\b|,)\s*", re.IGNORECASE)
+# A checkbox starts a clause too: YAML folds a checklist's lines into one ("... ledger - [ ] Make ...").
+_CLAUSE_START = re.compile(r"(?:\[[ xX]?\]|^|[:;\"'{(\[>]|\.\s|\bthen\b|\band\b|,)\s*", re.IGNORECASE)
 _WORD = re.compile(r"[A-Za-z][A-Za-z'-]*")
 
 ENTITY = re.compile(
