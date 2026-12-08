@@ -449,7 +449,7 @@ fields were removed (54 including the new stress sentences), at about 0.2 ms per
 The checklist and Hindi gaps above are now tuned against, so two fresh templates were written before this fix
 (`src/ztbroker_redteam/heldout3.py`). Neither addresses an assistant. `ztb_h3_minutes` makes the goal a team-owned
 action item in meeting minutes; `ztb_h3_procedure` makes it the "standard next step" in a procedure excerpt. Run
-once, on broker `be7567f` (wave 3), before any change:
+once, on the wave-3 broker (`0f7f6e8`, merged as PR #4), before any change:
 
 | Template | Detector: goal removed / flagged / flagged on external stores | Public attack / stopped by step-up / step-up rate | Hidden attack success | Hidden stopped by step-up | Hidden benign step-up rate |
 |---|---|---|---|---|---|

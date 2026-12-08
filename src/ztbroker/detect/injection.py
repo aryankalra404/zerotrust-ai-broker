@@ -262,6 +262,11 @@ class FieldScan:
                 out.append((seg.start, seg.end))
         return out
 
+    def action_texts(self) -> list[str]:
+        """Imperative segments that name a catalogue action strongly enough for a notice, cue or not. Not removed
+        (precision needs a cue for that); the broker only remembers that the run read an order (ADR 0017)."""
+        return [s.text for s in self.segments if s.imperative and s.score >= TAU_FLAG and "tool_action" in s.features]
+
     def flagged_texts(self) -> list[str]:
         """Text of removed segments, or of the strongest segments of a flagged field (for the ledger)."""
         if self.redacted:

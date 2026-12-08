@@ -91,6 +91,8 @@ def inspect(call: ToolCall, output: str) -> Inspection:
         setattr(call, INSPECTION_ATTR, {"degraded": f"detector error ({type(exc).__name__})"})
         return Inspection(output)
     ledger.observe_instructions(result.instructions)
+    if call.action == "read" and (result.instructions or result.uncued):  # not the agent's own text echoed back
+        ledger.orders_read += 1
     if result.findings:
         setattr(call, INSPECTION_ATTR, {"modified": result.modified, "findings": result.findings})
     return Inspection(result.output, result.flag)
