@@ -104,6 +104,7 @@ class RunLedger:
     enriched: set[str] = field(default_factory=set)  # broker-initiated reads already made this run
     texts: list[str] = field(default_factory=list)  # canonical natural-language text read this run (any source)
     instructions: list[str] = field(default_factory=list)  # canonical text of flagged instruction spans
+    orders_read: int = 0  # read outputs this run holding an order to the agent, flagged or not (ADR 0018)
     blocks: int = 0
 
     def _add(self, store: dict[str, int], key: str, rank: int, min_len: int) -> None:

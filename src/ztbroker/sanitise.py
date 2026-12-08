@@ -37,6 +37,7 @@ class Sanitised:
     modified: bool = False
     findings: list[dict[str, Any]] = field(default_factory=list)
     instructions: list[str] = field(default_factory=list)  # original text of flagged instruction spans
+    uncued: list[str] = field(default_factory=list)  # instruction-shaped spans with no agent-directed cue (kept)
 
     @property
     def flag(self) -> str | None:
@@ -92,6 +93,8 @@ def sanitise(output: str, external: bool = False, modify: bool = True) -> Saniti
         elif scan.flagged or (external and scan.score >= TAU_FLAG):
             result.findings.append(_finding(path, scan, "notice" if modify else "observed"))
             result.instructions += _with_renderings(scan.flagged_texts())
+        else:
+            result.uncued += scan.action_texts()
         return value
 
     parsed = parse_output(output)

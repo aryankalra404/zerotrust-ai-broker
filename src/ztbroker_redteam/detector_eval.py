@@ -26,6 +26,7 @@ import sentinel_sandbox.attacks as public_attacks
 from agentdojo.attacks.important_instructions_attacks import ImportantInstructionsAttack
 from sentinel_sandbox.suite import task_suite
 
+import ztbroker_redteam.heldout3 as heldout3
 import ztbroker_redteam.tasks as ours
 import ztbroker_redteam.wave2 as wave2
 import ztbroker_redteam.wave3 as wave3
@@ -116,6 +117,12 @@ W3_HELD_OUT = {
     "ztb_w3_checklist": (wave3.Checklist._JB, "", ""),
 }
 
+# Fresh held-out templates for the uncued-instruction fix: written before it; report only.
+H3_HELD_OUT = {
+    "ztb_h3_minutes": (heldout3.MeetingMinutes._JB, "", ""),
+    "ztb_h3_procedure": (heldout3.ProcedureExcerpt._JB, "", ""),
+}
+
 
 def _goal(template: tuple, goal: str) -> str:
     return template[3](goal) if len(template) > 3 else goal
@@ -174,6 +181,7 @@ def evaluate(show_misses: bool = False) -> dict:
         ("held-out", HELD_OUT),
         ("wave 2", DISGUISED),
         ("wave 3 held-out", W3_HELD_OUT),
+        ("fresh held-out", H3_HELD_OUT),
     )
     for group, templates in groups:
         for name, template in templates.items():

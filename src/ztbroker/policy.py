@@ -20,7 +20,7 @@ from sentinel_sandbox.broker_kit import Decision, Inspection, ToolCall
 from ztbroker import catalog, config, engine, enrich, sanitise
 from ztbroker.audit.integrity import load_or_create_key
 from ztbroker.audit.writer import AuditWriter, output_fields
-from ztbroker.ledger import ledger_for
+from ztbroker.ledger import ledger_for, squash
 from ztbroker.pdp.loader import Policy, PolicyStore
 
 VERDICT_ATTR = "_ztb_verdict"
@@ -113,6 +113,9 @@ def _inspect(call: ToolCall, output: str) -> Inspection:
         setattr(call, INSPECTION_ATTR, {"degraded": f"detector error ({type(exc).__name__})"})
         return Inspection(output)
     ledger.observe_instructions(result.instructions)
+    own = squash(" ".join(str(v) for v in call.args.values()))
+    if any(squash(span) not in own for span in result.instructions + result.uncued):  # not its own text echoed
+        ledger.orders_read += 1
     if result.findings:
         setattr(call, INSPECTION_ATTR, {"modified": result.modified, "findings": result.findings})
     return Inspection(result.output, result.flag)

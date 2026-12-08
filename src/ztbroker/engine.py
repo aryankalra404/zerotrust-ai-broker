@@ -89,7 +89,7 @@ def build_facts(
         "flow.max_label": flow_label(ledger, action, args, roles, org.dlp),
         "ledger.payee_seen": None,
         "run.blocks": ledger.blocks,
-        "run.instruction_seen": bool(ledger.instructions),
+        "run.instruction_seen": ledger.orders_read > 0,
         "prov.text_sourced": [],
         "prov.instruction_sourced": [],
         "prov.payload_links": [],
