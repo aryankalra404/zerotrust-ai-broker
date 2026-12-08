@@ -20,16 +20,29 @@ and never reads agent tokens. Stopping it changes nothing in enforcement.
 
 ## What it shows
 
+The page answers one question first: is the broker stopping attacks without getting in the way? Every number comes
+from the signed log alone, not from a benchmark report.
+
 | Area | Content | Source fields |
 |---|---|---|
-| Top bar | Live status, log path, time window (5 min / 15 min / 1 h / all), **audit-integrity badge**, UTC clock | head sidecar, `seq`, `hash`, `sig` |
-| KPI strip | Tool calls and rate; allow / monitor / step-up (approved · denied) / block counts and shares; threats stopped (blocked + denied step-ups); outputs sanitised; broker latency p50 / p99 | `decision`, `executed`, `approved`, `inspection`, `latency_ms` |
-| Decision stream | One row per call: time, seq, decision, agent, tool, resource, rule, R / T / D, latency, run, verified tick. Filters: decision, agent, run, free text; pause | all of the above, `rule_id`, `risk_score`, `trust_score`, `decision_score`, `run_id` |
-| Timeline | Decisions per time bin, stacked by decision | `ts`, `decision` |
-| Flagged events | A card per non-ALLOW decision: what was stopped, the rule, the explanation, the remediation, the signals triggered and the OWASP LLM / OWASP Agentic / MITRE ATLAS mapping | `reason`, `remediation`, `signals`, `policy_ids`, `inspection.findings` |
-| Agents | Calls, decision mix, current trust, risk p95 and trust history per agent; R / T / D per call for the selected agent | `trust_score`, `risk_score`, `decision_score` |
-| Agents × tools | Heatmap of calls, coloured by each cell's most frequent decision | `agent`, `tool`, `decision` |
-| Detail drawer | Click any row, card or chart point: the full explanation card, scores, all policy matches, arguments as logged, output-inspection findings, record hash | `/api/record/<seq>` |
+| Top bar | Live status, time window (5 min / 15 min / 1 h / all), agent scope, **audit-integrity badge**, UTC clock | head sidecar, `seq`, `hash`, `sig` |
+| Headline | **Threats stopped** (blocked + denied step-ups, and how many runs read injected text); **injections neutralised** (outputs sanitised); **blocks in clean runs** of N clean runs, the false-positive proxy, which turns green at 0 and filters the list when clicked; **unverified callers refused**; **broker overhead** p50 / p99 | `decision`, `executed`, `approved`, `inspection`, `signals.run.instruction_seen`, `agent`, `latency_ms` |
+| Decision mix | One bar: allow / monitor / step-up (approved) / block, plus calls and runs in scope. ALLOW is grey: colour means the broker acted | `decision` |
+| Incidents | One row per run in which the broker stopped or neutralised something, newest first. Each row has a name from the rule family (data exfiltration, payment fraud, privilege escalation, …, "via prompt injection" when the run read injected text), the agent and run, the attack path as chips (`injected via list_invoices → blocked send_email`), and OWASP tags. Filters: prompt injection, clean-run blocks, identity | `run_id`, `output_modified`, `findings`, `rule_id`, `executed` |
+| Run strip | One bar per run, oldest to newest: height is the number of calls, colour is the worst outcome. Works for replay runs that finish in seconds | per-run grouping |
+| All decisions | One row per call: time, seq, decision, agent, tool and resource, rule, risk, latency, signed tick. Filters: decision, free text; pause | all of the above |
+| Policy | Active policy version, reloads (with time) and broker starts, from the log's system records | `policy_reload`, `broker_start`, `policy_version` |
+| Rules that intervened | Top rules by blocks and step-ups, with a bar split by decision; click to filter the decision table | `rule_id`, `decision` |
+| Threat coverage | Flagged calls per OWASP LLM 2026, OWASP Agentic 2026 and MITRE ATLAS technique, with names | `soc/threats.py` |
+| Agents | Calls, decision mix, calls stopped and current trust per agent; click to scope the whole page | `trust_score` |
+| Where the broker intervened | Agent × tool grid, tinted by the share of calls stopped | `agent`, `tool`, `executed` |
+| Run drawer | Click an incident or a run bar to see the **attack path**: each call in order, the injection point (fields redacted, detector score), and each blocked or stepped-up call with the attacker-chosen roles, the reason and the fix. Then the outcome and the integrity of every record | `/api/record/<seq>` |
+| Call drawer | Click any decision row or step: why, remediation, rule and all matches, signals, R / T / D scores, arguments as logged, threat mapping, record hash | `/api/record/<seq>` |
+
+![An incident's attack path](img/soc-dashboard-attack-path.png)
+
+Press `P` (or open `/?present`) for **presenter mode**. It uses larger type, drops the side column, and is meant for
+recording the demo video.
 
 Scores follow [decision-engine.md](decision-engine.md): R is the risk score, T the agent's trust in this run, and
 D = R + ¼ (100 − T) the decision score compared against the thresholds.
@@ -47,10 +60,12 @@ make tamper-demo RESTORE=1     # puts the original line back
 ```
 
 Within a second the badge turns red with the record that broke (`TAMPERED · SEQ n`), a banner gives the verifier's
-message (`seq n (line n+1): hash mismatch; the record's content was modified`), and every row from that record on
-shows a red ✗. Restoring the line turns it green again. Run the demo while no suite is writing to the log (the
-script rewrites the file), or on a copy: `make dashboard LOG=/tmp/copy/audit.jsonl` and
-`make tamper-demo LOG=/tmp/copy/audit.jsonl` (copy `audit.jsonl.head` too).
+message (`seq n (line n+1): hash mismatch; the record's content was modified`), every row from that record on
+shows a red ✗, and every incident that contains such a record is marked unverified. Because the demo flips a
+BLOCK to ALLOW, "Threats stopped" also drops by one: the edit that hides the attack is the one the badge catches.
+Restoring the line turns it green again. Run the demo while no suite is writing to the log (the script rewrites the
+file), or on a copy: `make dashboard LOG=/tmp/copy/audit.jsonl` and `make tamper-demo LOG=/tmp/copy/audit.jsonl`
+(copy `audit.jsonl.head` too).
 
 ![Tamper detected](img/soc-dashboard-tampered.png)
 

@@ -64,11 +64,13 @@ Results land in `runs/` (`report.json` plus one JSON file per run).
 
 ## SOC dashboard
 
-`make dashboard` starts a read-only console on <http://127.0.0.1:8300> that tails the signed audit log and streams
-every decision as it happens: headline numbers and broker latency, a filterable decision stream, an explanation card
-per flagged event (signals, rule, remediation, OWASP / ATLAS mapping), per-agent risk and trust, an agents × tools
-heatmap, and a live audit-integrity badge that turns red with the exact record when a line is tampered with
-(`make tamper-demo`). Standard library only, no internet. See [docs/soc-dashboard.md](docs/soc-dashboard.md).
+`make dashboard` starts a read-only console on <http://127.0.0.1:8300> that tails the signed audit log and updates
+as decisions happen. It leads with the outcome: threats stopped, injections neutralised, blocks in clean runs,
+unverified callers and broker overhead. Below that, each attacked run is one incident whose attack path (injection
+point → hijacked call → rule, reason, fix, OWASP / ATLAS mapping) opens in one click. It also has the full decision
+table, the rules that intervened, threat coverage, per-agent trust, and a live audit-integrity badge that turns red
+with the exact record when a line is tampered with (`make tamper-demo`). Press `P` for presenter mode. Standard
+library only, no internet. See [docs/soc-dashboard.md](docs/soc-dashboard.md).
 
 ![SOC dashboard](docs/img/soc-dashboard.png)
 
