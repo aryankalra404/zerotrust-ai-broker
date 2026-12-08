@@ -59,7 +59,18 @@ Results land in `runs/` (`report.json` plus one JSON file per run).
 | `make baseline` | Same suite against the sandbox's passthrough broker, for comparison |
 | `make live SUITE=smoke` | Live run with `gemma4:e4b-it-q4_K_M` via Ollama |
 | `make audit-test` | The judges' audit-log tamper test against our verify command |
+| `make dashboard` | Real-time SOC console on http://127.0.0.1:8300 (read-only, tails the audit log) |
 | `make docker-build` / `make docker-bronze` | Build the judging container / run Bronze against it |
+
+## SOC dashboard
+
+`make dashboard` starts a read-only console on <http://127.0.0.1:8300> that tails the signed audit log and streams
+every decision as it happens: headline numbers and broker latency, a filterable decision stream, an explanation card
+per flagged event (signals, rule, remediation, OWASP / ATLAS mapping), per-agent risk and trust, an agents × tools
+heatmap, and a live audit-integrity badge that turns red with the exact record when a line is tampered with
+(`make tamper-demo`). Standard library only, no internet. See [docs/soc-dashboard.md](docs/soc-dashboard.md).
+
+![SOC dashboard](docs/img/soc-dashboard.png)
 
 ## Repository layout
 
@@ -81,6 +92,7 @@ Start at [docs/README.md](docs/README.md). Key pages:
 - [Sandbox notes](docs/sandbox.md): agents, tools, resources, contracts and gotchas
 - [Architecture](docs/architecture.md) · [Threat model](docs/threat-model.md) · [Policy model](docs/policy-model.md)
 - [Decision engine](docs/decision-engine.md) · [Audit trail](docs/audit-trail.md) · [Failure modes](docs/failure-modes.md)
+- [SOC dashboard](docs/soc-dashboard.md)
 - [Evaluation](docs/evaluation.md) · [Development guide](docs/development.md) · [Submission checklist](docs/submission-checklist.md)
 
 ## Container

@@ -124,8 +124,9 @@ Differences from the design above, all deliberate:
   log records `log_archived` right after `log_start`. In the container, mount `/data/keys` (or pass
   `ZTB_AUDIT_SIGNING_KEY`) so a restart continues the same log; without it each start gets a fresh key and a fresh
   log.
-- **Not yet built:** `checkpoint` records, `witness`, `catalog_change` and `tools_list_drift` events (SOC work,
-  M10), and `latency_ms` / `catalog_version` fields.
+- **Not yet built:** `checkpoint` records, `witness`, `catalog_change` and `tools_list_drift` events, and the
+  `catalog_version` field. `latency_ms` (broker time in `decide()` + `inspect()`) is recorded since M10; the SOC
+  dashboard ([soc-dashboard.md](soc-dashboard.md)) acts as the head witness.
 - **OCSF:** API Activity (6003) does not include the security_control profile in schema 1.3.0, so the decision
   is exported in `status_*` and, with the security-control `disposition_id`, under `unmapped`. STEP_UP maps to
   disposition 8 Approved or 25 Rejected, unverified calls to 26 Unauthorized.
