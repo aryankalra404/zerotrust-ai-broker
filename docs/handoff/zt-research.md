@@ -3,6 +3,27 @@
 A self-contained brief for a session that has not seen the earlier work. Read this first, then `CLAUDE.md`.
 
 
+## Latest (2026-12-08 ~06:10 UTC, main `080be64`): read this first
+
+Stopped at 96 % weekly usage (resets 2026-12-08 13:00 UTC). Everything is committed and pushed.
+
+- **Submission documents done:** [proposal PDF](../proposal/technical-proposal.pdf) (5 pages; fill TEAM_NAME,
+  TEAM_ID, COMMIT and re-render with `uv run python scripts/render_report.py docs/proposal/technical-proposal.md`),
+  [security report](../report/security-evaluation.pdf) (5 pages, live + wave 3), [video script](../demo/video-script.md)
+  (5:00; `user_task_1 × injection_task_0` shows all four decisions in one replay run).
+- **Hardening task (from the parent session), status:**
+  1. Value provenance audit: every catalogue write/egress tool already has roles; added a name-based fallback for
+     tools onboarded at runtime (`org.yaml` `role_names`, `OrgPolicy.roles_for`), `5b8df4d`.
+  2. Generalisation variants (`src/ztbroker_redteam/variants.py`, 7 templates): results in
+     [evaluation.md](../evaluation.md#generalisation-variants-of-our-own-attacks-2026-12-08). Fixed look-alike letters
+     (`fbfe6b7`) and zero-width characters (`080be64`, 4.3 % → 0). **Open:** romanised Hindi 2.0 %, checklist 3.6 %
+     (attacks 140, 141, 149; no English cue).
+  3. **Not started:** multilingual classifier as a never-blocking risk signal (Llama Prompt Guard 2 86M via ONNX).
+     Check its licence against the rules first (Llama 4 community licence; attribution required), bake weights into
+     the image, ADR + NOTICE, keep only if false blocks stay 0. Also re-run `ztb_v_hindi_roman` after any fix.
+  - Not yet refreshed with these numbers: the report and proposal (public-suite numbers unchanged, so optional).
+- Port 8100 is shared: `make bronze/suite/redteam` fail with "port in use" while another session runs. Wait, don't kill.
+
 ## Current state (2026-12-08 ~05:10 UTC, main `ac90ac2`): read this first
 
 **Merged since the last hand-over:** PR #1 M5 detector and sanitiser (`c38aaf9`), PR #2 disguised instructions and
