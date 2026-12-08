@@ -288,6 +288,27 @@ td.okc { text-align: center; }
 .mix i { display: block; height: 100%; }
 .mix .ALLOW { background: #3a3d44; } .mix .MONITOR { background: var(--monitor); } .mix .STEP_UP { background: var(--stepup); } .mix .BLOCK { background: var(--block); }
 .trust-low { color: var(--stepup); }
+.trust-high { color: var(--ok); }
+.trust { display: grid; gap: 0.55rem; }
+.trust-row { display: grid; grid-template-columns: 5.5rem minmax(0, 1fr) 3.2rem 4.4rem; align-items: center; gap: 0.5rem; cursor: pointer; }
+.trust-row:hover .tname { color: var(--text); }
+.trust-row .tname { font-weight: 600; color: var(--text-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.trust-row svg { width: 100%; height: 1.6rem; display: block; }
+.trust-row .spark { fill: none; stroke: var(--text-2); stroke-width: 1.4; vector-effect: non-scaling-stroke; }
+.trust-row .line { stroke: var(--line-2); stroke-dasharray: 2 2; vector-effect: non-scaling-stroke; }
+.trust-row .tval { text-align: right; font-variant-numeric: tabular-nums; }
+.trust-row .tband { font-size: 0.8rem; color: var(--text-3); text-align: right; }
+.trust-row.watch .spark { stroke: var(--stepup); }
+.trust-row.watch .tval { color: var(--stepup); }
+.trust-row.trusted .spark { stroke: var(--ok); }
+.trust-row.trusted .tval { color: var(--ok); }
+.trust-log { list-style: none; margin: 0.35rem 0 0; padding: 0; display: grid; gap: 0.2rem; font-size: 0.85rem; }
+.trust-log li { display: grid; grid-template-columns: 5.5rem minmax(0, 1fr) auto; gap: 0.5rem; color: var(--text-2); cursor: pointer; }
+.trust-log li:hover { color: var(--text); }
+.trust-log .ev { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.trust-log .d { font-variant-numeric: tabular-nums; }
+.trust-log .d.up { color: var(--ok); }
+.trust-log .d.down { color: var(--block); }
 
 .heat { overflow: auto; }
 .heat-grid { border-collapse: separate; border-spacing: 2px; width: 100%; }

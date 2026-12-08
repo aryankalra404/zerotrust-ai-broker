@@ -163,10 +163,33 @@ def test_stream_keeps_the_evidence_incidents_are_grouped_by():
     assert lite(clean)["signals"] == {} and "args" not in lite(clean)
 
 
+def test_stream_carries_adaptive_trust_changes():
+    change = {
+        "event": "block",
+        "run": "r1",
+        "from": 80.0,
+        "to": 78.5,
+        "delta": -1.5,
+        "why": "a call was blocked",
+        "ts": 1,
+    }
+    adaptive = {"at_decision": 80.0, "after": 78.5, "band": "normal", "effect": "tightened", "changes": [change]}
+    item = lite(compact(_call(1, "BLOCK", adaptive_trust=adaptive)))
+    assert (item["trust_at"], item["agent_trust"], item["trust_band"], item["trust_effect"]) == (
+        80.0,
+        78.5,
+        "normal",
+        "tightened",
+    )
+    assert item["trust_changes"] == [{k: v for k, v in change.items() if k != "ts"}]
+    assert "agent_trust" not in compact(_call(2))  # logs from before ADR 0020 still render
+
+
 def test_threat_map_covers_identity_and_output_injection():
     assert "AML.T0073" in map_record({"agent": "unverified"})["atlas"]
     assert map_record({"agent": "hr", "inspection": {"findings": [{"field": "x"}]}})["owasp_llm"] == ["LLM01:2026"]
     assert map_record({"agent": "hr", "rule_id": "risk.score"}) is None
+    assert map_record({"agent": "hr", "rule_id": "trust.adaptive-watch"})["owasp_asi"] == ["ASI10"]
 
 
 def test_server_serves_page_snapshot_and_full_verify(writer):

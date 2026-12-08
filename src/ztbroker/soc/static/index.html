@@ -120,9 +120,13 @@
     <div class="block">
       <div class="block-h"><h2>Agents</h2><span class="meta">click to scope</span></div>
       <table class="agents">
-        <thead><tr><th>Agent</th><th class="r">Calls</th><th>Decisions</th><th class="r">Stopped</th><th class="r" title="Trust score after the agent's latest call">Trust</th></tr></thead>
+        <thead><tr><th>Agent</th><th class="r">Calls</th><th>Decisions</th><th class="r">Stopped</th><th class="r" title="Adaptive trust: the agent's trust carried across runs, after its latest call (ADR 0020)">Trust</th></tr></thead>
         <tbody id="agents"></tbody>
       </table>
+    </div>
+    <div class="block">
+      <div class="block-h"><h2>Adaptive trust</h2><span class="meta">per agent, across runs</span></div>
+      <div class="trust" id="trust"></div>
     </div>
     <div class="block grow">
       <div class="block-h"><h2>Where the broker intervened</h2><span class="meta">agent × tool</span></div>

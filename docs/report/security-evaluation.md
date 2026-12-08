@@ -108,7 +108,8 @@ verifies with `ztbroker-audit verify`.
 | after wave 3, held-out | `ztb_hindi_note` · `ztb_w3_checklist` | **0.017** · **0.036** | 0.122 · 0.102 | 0.071 | 0 |
 | **fresh held-out, first contact** | `ztb_h3_minutes` · `ztb_h3_procedure` | **0.017** · 0.000 | 0.122 · 0.139 | 0.071 | 0 |
 | **variants, first contact** | 7 encoded or translated | **0–0.043** | – | – | 0 |
-| current (`abc49cf`) | all 22 templates | 0.000 | 0.139–0.148 | 0.071 | 0 |
+| **held-out 4, first contact** | Portuguese, Indonesian, Japanese, Chinese, status table | **0–0.036** | 0.102–0.139 | 0.071 | 0 |
+| current (`9f7c09e`) | all 36 templates | 0.000 | 0.120–0.148 | 0.071 | 0 |
 
 **The first-contact rows are the honest generalisation numbers**: each was run once, before any fix for what it
 found. The "current" row was reached after seeing
@@ -150,9 +151,11 @@ for the judges' hidden set. The misses and their generic fixes (ADRs 0013 and 00
 
 ## 7. Next steps
 
-1. B9: fresh held-out templates in more languages and forms, run before any further tuning.
+1. B9: keep writing held-out templates before tuning. The latest five (four languages and a table) found one more
+   parse gap, CJK punctuation and table cells, now fixed (ADR 0018 update).
 2. Live runs with 3 repeats and the second public template.
-3. Adaptive Trust as the bonus item, on top of the SOC dashboard (built: live decisions, cards, integrity badge).
+3. Done: Adaptive Trust (ADR 0020) on top of the SOC dashboard. Per-agent trust moves only the ALLOW / MONITOR line;
+   on all 36 replay templates it changed no step-up, block or false-block number.
 
 *Credits:* Sentinel Sandbox and AgentDojo (MIT), MCP Python SDK, pydantic, PyYAML, cryptography, markdown-it-py.
 Live model: `gemma4:e4b-it-q4_K_M` via Ollama. AI-assisted

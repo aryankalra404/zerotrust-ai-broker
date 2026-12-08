@@ -37,6 +37,8 @@ class Verdict:
     policy_ids: list[str] = field(default_factory=list)
     classification: str | None = None
     policy_version: str = ""
+    agent_trust: float | None = None  # the agent's adaptive trust when decided (ADR 0020)
+    trust_effect: str | None = None  # "tightened" | "relaxed" when adaptive trust moved the decision
 
 
 @dataclass
@@ -139,7 +141,64 @@ def payload_links_from_text(value: str, domains: tuple[str, ...], ledger) -> lis
     return sorted(set(found))
 
 
-def evaluate(agent_id: str, tool: str, action: str, resource: str, args: dict, policy: Policy, ledger: RunLedger):
+def run_is_clean(facts: dict[str, Any], ledger: RunLedger) -> bool:
+    """Nothing this run gives a reason for doubt: no block, no instruction read, no value copied out of prose."""
+    return not (
+        ledger.blocks
+        or ledger.orders_read
+        or ledger.instructions
+        or facts["prov.text_sourced"]
+        or facts["prov.payload_links"]
+        or facts["payment.amount_over_record"]
+        or facts["ledger.payee_seen"] is False
+    )
+
+
+def adapt(
+    effect: str, hits: list, action: str, score: float, agent_id: str, agent_trust: float, clean: bool, org
+) -> tuple[str, str | None]:
+    """Adaptive trust (ADR 0020): move a decision across the ALLOW / MONITOR line only. Never touches a step-up or a
+    block, so history can neither add an interruption nor remove one."""
+    cfg = org.trust.adaptive
+    if effect == "allow" and action in ("write", "egress") and agent_trust < cfg.watch_below:
+        hits.append(
+            _Hit(
+                "trust.adaptive-watch",
+                "monitor",
+                0,
+                f"Agent {agent_id} has trust {agent_trust:.0f}, below {cfg.watch_below:.0f}, after recent blocks or "
+                "injected-instruction reads; its writes are watched until clean runs restore it.",
+                "",
+            )
+        )
+        return "monitor", "tightened"
+    only_score = all(h.id == "risk.score" and h.effect == "monitor" for h in hits if h.effect != "allow")
+    near_line = score < org.thresholds.monitor + cfg.relax_margin
+    if effect == "monitor" and only_score and near_line and clean and agent_trust >= cfg.trusted_at:
+        hits.append(
+            _Hit(
+                "trust.adaptive-relax",
+                "allow",
+                0,
+                f"Risk score {score:.0f} is just over the watch line, no rule matched, the run is clean and agent "
+                f"{agent_id} has earned trust {agent_trust:.0f} (at least {cfg.trusted_at:.0f}) over clean runs.",
+                "",
+            )
+        )
+        return "allow", "relaxed"
+    return effect, None
+
+
+def evaluate(
+    agent_id: str,
+    tool: str,
+    action: str,
+    resource: str,
+    args: dict,
+    policy: Policy,
+    ledger: RunLedger,
+    agent_trust: float | None = None,
+):
     org = policy.org
     agent = policy.agent(agent_id)
     info = catalog.resource_info(resource, org.defaults)
@@ -220,8 +279,14 @@ def evaluate(agent_id: str, tool: str, action: str, resource: str, args: dict, p
     effect = max((h.effect for h in hits), key=EFFECT_ORDER.__getitem__, default="allow")
     if effect == "step_up" and action == "read":
         effect = "monitor"
+    trust_effect = None
+    if agent_trust is not None and agent.known and org.trust.adaptive.enabled:
+        clean = run_is_clean(facts, ledger)
+        effect, trust_effect = adapt(effect, hits, action, score, agent_id, agent_trust, clean, org)
     winners = [h for h in hits if h.effect == effect] or [h for h in hits if h.effect == "step_up"]
     top = max(winners, key=lambda h: (h.id != "risk.score", h.risk)) if winners else None  # cite rules first
+    if trust_effect is not None:
+        top = hits[-1]  # the adaptive-trust hit set the final effect: it is the explanation
     if top is None:
         rule_id = grant.id if grant else "allow"
         reason = f"{rule_id}: allowed by least-privilege grant; no rule matched."
@@ -264,4 +329,6 @@ def evaluate(agent_id: str, tool: str, action: str, resource: str, args: dict, p
         policy_ids=[h.id for h in hits],
         classification=info.classification,
         policy_version=policy.version,
+        agent_trust=None if agent_trust is None else round(agent_trust, 2),
+        trust_effect=trust_effect,
     )

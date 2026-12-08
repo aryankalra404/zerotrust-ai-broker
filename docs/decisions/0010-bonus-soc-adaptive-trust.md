@@ -1,6 +1,7 @@
 # ADR 0010: Bonus items: SOC dashboard + Adaptive Trust
 
-- **Status:** accepted
+- **Status:** accepted; the Adaptive Trust mechanism is replaced by ADR 0020 (history moves only the ALLOW / MONITOR
+  line, outside the decision score)
 - **Date:** 2026-12-07
 
 ## Context

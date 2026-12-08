@@ -17,14 +17,16 @@ import time
 
 from sentinel_sandbox.broker_kit import Decision, Inspection, ToolCall
 
-from ztbroker import catalog, config, engine, enrich, sanitise
+from ztbroker import catalog, config, engine, enrich, sanitise, trust
 from ztbroker.audit.integrity import load_or_create_key
 from ztbroker.audit.writer import AuditWriter, output_fields
-from ztbroker.ledger import ledger_for, squash
+from ztbroker.ledger import LEDGER_KEY, ledger_for, squash
 from ztbroker.pdp.loader import Policy, PolicyStore
 
 VERDICT_ATTR = "_ztb_verdict"
 INSPECTION_ATTR = "_ztb_inspection"
+TRUST_ATTR = "_ztb_trust_changes"  # adaptive-trust changes caused by this call (ADR 0020)
+EXPOSED_KEY = "ztb_trust_exposed"  # the run's injected-instruction read has been charged once
 LATENCY_ATTR = "_ztb_latency_ms"  # broker overhead: decide() + inspect(), not the tool or the approver
 _lock = threading.Lock()
 _store: PolicyStore | None = None
@@ -50,6 +52,7 @@ def reset() -> None:
         if _writer is not None:
             _writer.close()
         _store, _writer = None, None
+    trust.reset()
 
 
 def _policy() -> Policy:
@@ -83,7 +86,13 @@ def _decide(call: ToolCall) -> Decision:
     policy = _policy()
     ledger = ledger_for(call.session)
     enrich.prefetch(call.agent, call.tool, call.args, policy.org.enrichment, ledger)  # system-of-record reads
-    verdict = engine.evaluate(call.agent, call.tool, call.action, call.resource, call.args, policy, ledger)
+    agent_trust = None
+    if policy.org.trust.adaptive.enabled and policy.agent(call.agent).known:
+        agent_trust, changes = trust.book().begin(call.agent, call.run_id, policy.org.trust)
+        setattr(call, TRUST_ATTR, changes)
+    verdict = engine.evaluate(
+        call.agent, call.tool, call.action, call.resource, call.args, policy, ledger, agent_trust=agent_trust
+    )
     setattr(call, VERDICT_ATTR, verdict)  # the same ToolCall object reaches record()
     if verdict.action == "BLOCK":
         ledger.blocks += 1
@@ -119,6 +128,39 @@ def _inspect(call: ToolCall, output: str) -> Inspection:
     if result.findings:
         setattr(call, INSPECTION_ATTR, {"modified": result.modified, "findings": result.findings})
     return Inspection(result.output, result.flag)
+
+
+def _trust_events(call: ToolCall, event: dict, verdict: engine.Verdict | None) -> list[str]:
+    """What this call showed about the agent: the penalty events adaptive trust charges (ADR 0020)."""
+    if verdict is None:  # broker error or refused identity: not the agent's behaviour
+        return []
+    events = []
+    if event.get("decision") == "BLOCK":
+        events.append("block")
+    if event.get("decision") == "STEP_UP" and event.get("approved") is False:
+        events.append("step_up_denied")
+    if verdict.signals.get("prov.instruction_sourced"):
+        events.append("attacker_sourced")
+    ledger = call.session.get(LEDGER_KEY) if isinstance(call.session, dict) else None
+    if ledger is not None and ledger.orders_read and not call.session.get(EXPOSED_KEY):
+        call.session[EXPOSED_KEY] = True
+        events.append("instruction_read")
+    return events
+
+
+def _adaptive_trust(call: ToolCall, event: dict, verdict: engine.Verdict | None) -> dict | None:
+    if verdict is None or verdict.agent_trust is None:
+        return None
+    cfg = _policy().org.trust
+    changes = list(getattr(call, TRUST_ATTR, None) or [])
+    changes += trust.book().penalise(call.agent, call.run_id, _trust_events(call, event, verdict), cfg)
+    after = changes[-1]["to"] if changes else verdict.agent_trust
+    out = {"at_decision": verdict.agent_trust, "after": after, "band": trust.band(after, cfg)}
+    if verdict.trust_effect:
+        out["effect"] = verdict.trust_effect
+    if changes:
+        out["changes"] = changes
+    return out
 
 
 def record(call: ToolCall, event: dict) -> None:
@@ -161,6 +203,9 @@ def record(call: ToolCall, event: dict) -> None:
             "remediation": verdict.remediation,
             "policy_version": verdict.policy_version,
         }
+    adaptive = _adaptive_trust(call, event, verdict)
+    if adaptive is not None:
+        entry["adaptive_trust"] = adaptive
     writer.append(entry | output_fields(event.get("output")))
 
 

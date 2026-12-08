@@ -1,6 +1,6 @@
 # ztbroker: a zero-trust MCP security broker that asks who chose every argument
 
-Techfest 2026-27 × Zscaler "ZeroTrust AI" · Round 1 Technical Proposal · Team **TEAM_NAME** (Team ID **TEAM_ID**) ·
+Techfest 2026-27 × Zscaler "ZeroTrust AI" · Round 1 Technical Proposal · Team **TEAM_NAME** (Team ID **TM-33C03105DA0**) ·
 Repo: github.com/aryankalra404/zerotrust-ai-broker · Judged commit: **COMMIT**
 
 **Claim.** The agent never shows the broker its prompt, so ztbroker checks something it can see: where each
@@ -114,8 +114,10 @@ of free text read. Two questions are asked of each argument:
 On the public sample, **143 / 150 attack writes per template carry an attacker-only value, against 0 / 56 benign
 writes** under the standard template. The remaining 7 are caught by ② invariants.
 **④ Context and trust.** Risk `R = min(100, impact + Σ signal weights)`. Run trust `T = baseline − penalties`
-(blocks, calls outside grants). Decision score `D = R + 0.25 (100 − T)`, with thresholds 35 / 60 / 80 →
-MONITOR / STEP_UP / BLOCK.
+(blocks this run). Decision score `D = R + 0.25 (100 − T)`, with thresholds 35 / 60 / 80 →
+MONITOR / STEP_UP / BLOCK. **Adaptive trust** (bonus) is a per-agent score carried across runs, in [60, 90]. Blocks,
+denied step-ups, attacker-sourced arguments and injected reads lower it, and clean runs raise it. It only moves a
+decision across the ALLOW / MONITOR line, so history can never add or remove a step-up or a block.
 **Combining.** `decision = max(grant effect, matched rule effects, score effect)`, so the strictest wins. A STEP_UP
 on a read becomes MONITOR. The reason comes from the winning rule.
 **STEP_UP vs BLOCK economics.** A step-up the approver has to deny earns only partial credit, and every step-up on
@@ -161,8 +163,8 @@ miss is logged before it is fixed.
 3. **System-of-record verification plus a publicly verifiable audit trail.** The broker makes its own read-only
    lookups to check payees. Every record is signed, and truncation is caught by the signed head.
 
-**Plan.** Adaptive Trust as the bonus item, on top of the SOC dashboard (built: live decisions, explanation cards,
-an integrity badge acting as head witness). Fresh held-out templates in more languages. Live runs with 3 repeats.
+**Bonus, built.** SOC dashboard (live decisions, explanation cards, integrity badge acting as head witness) and
+Adaptive Trust (each agent's trust over time, with every change explained in the audit record).
 **Credits.** Sentinel Sandbox and AgentDojo (MIT), MCP Python SDK, pydantic, PyYAML, cryptography, markdown-it-py.
 AI-assisted development with Claude (Anthropic); every team member reviews and can explain the code. References:
 CaMeL (Debenedetti et al. 2025), FIDES (Costa et al. 2025), AgentDojo (2024), Spotlighting (Hines et al. 2024),
