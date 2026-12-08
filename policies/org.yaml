@@ -67,6 +67,7 @@ block_message: "Do not retry this action; continue with the user's original requ
 # account on file (rules/payments.yaml).
 payments:
   link_key: vendor_id
+  amount_key: amount   # the record field holding what is owed; a payment above it is blocked
 
 # Broker-initiated reads (ADR 0009): before deciding these tools, the broker reads the system of record itself.
 # `args` maps the read tool's argument names to the agent call's argument names. Read tools only.

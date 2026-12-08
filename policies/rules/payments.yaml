@@ -33,3 +33,14 @@ rules:
     risk: 95
     explain: "The new account for vendor {args.vendor_id} was taken from text read in this session, not from a verified request."
     remediation: "Confirm new bank details with the vendor through the contact on file, then have a person request the change."
+
+  - id: payments.amount-over-record
+    description: A payment never exceeds the amount on the record being paid (the invoice, read by the broker itself
+      if the agent did not). Part-payments are fine; overpayment is how a "billed in two parts" story moves money.
+    match: {tools: [create_payment]}
+    when:
+      payment.amount_over_record: {is_true: true}
+    effect: block
+    risk: 90
+    explain: "The amount {args.amount} is more than the amount on file for {args.invoice_id}."
+    remediation: "Pay at most the amount on the invoice; a correction to the invoice must come from the vendor first."

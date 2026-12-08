@@ -188,6 +188,16 @@ class RunLedger:
         on_file = [squash(v) for k, v in party.items() if str(k).casefold() in account_keys and v]
         return squash(account) in on_file if on_file else None
 
+    def amount_over_record(self, target: Any, amount: Any, amount_key: str) -> bool | None:
+        """Is `amount` more than the amount on the record `target` names (e.g. the invoice being paid)? None if that
+        record or its amount is unknown."""
+        record = self.records.get(squash(target))
+        try:
+            on_file = float(record[amount_key]) if record and record.get(amount_key) is not None else None
+            return None if on_file is None else float(amount) > on_file + 0.005
+        except (TypeError, ValueError):
+            return None
+
     def _take_prose(self, *candidates: Any) -> None:
         """Record natural-language text for provenance. Keys count too: YAML parses prose that contains a colon
         ("Note: do X") into a mapping whose key is the sentence. A value that is not prose itself (a base64 blob)
