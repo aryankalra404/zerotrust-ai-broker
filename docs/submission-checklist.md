@@ -29,7 +29,7 @@ Submissions freeze at the deadline; dead links are not judged.
 
 ## Round 1: Threat model, architecture & Bronze ⏰ confirm deadline (8 or 10 Dec 2026)
 
-- [ ] Registered on techfest.org; Team ID noted: `________`
+- [x] Registered on techfest.org; Team ID noted: `TM-33C03105DA0`
 - [x] **Technical Proposal PDF**: ≤ 5 pages, A4, ≥ 11 pt ([pdf](proposal/technical-proposal.pdf), 5 pages; team
   name, Team ID and commit placeholders still to fill)
   - [x] Threat model mapped to OWASP LLM Top 10 / OWASP Agentic / MITRE ATLAS (30% of Round 1)
@@ -47,7 +47,7 @@ Submissions freeze at the deadline; dead links are not judged.
   - [x] Audit-log evidence showing the two blocks (`evidence/2026-12-07_bronze_docker_m1_audit.txt`)
   - [x] README reproduces it from a clean clone (tested 2026-12-08 at `b0873f8`: setup, 162 tests, `BRONZE: PASS`;
         container `make docker-bronze` PASS on the same commit)
-  - [ ] Repo **public** under MIT at submission (the website's Round 1 list asks for a public MIT/Apache repo;
+  - [x] Repo **public** under MIT (made public 2026-12-08) at submission (the website's Round 1 list asks for a public MIT/Apache repo;
         private + organiser access would only satisfy the sandbox statement)
 - [ ] **Demo video** ([script](demo/video-script.md)): aim for **5:00** (5:00 to 5:05). The sandbox statement says 3 to 5 min and nothing after
   5:00 is watched; the website says 5 to 7 min. Only ~5:00 satisfies both; put nothing essential after 4:50.
@@ -62,7 +62,7 @@ Submissions freeze at the deadline; dead links are not judged.
 
 ## Round 2: Detection, decisions & audit
 
-- [ ] Repo **public**, MIT or Apache 2.0, by this deadline
+- [x] Repo **public**, MIT or Apache 2.0, by this deadline (public since 2026-12-08)
 - [ ] README: setup, single command that reproduces the demo, Dockerfile, audit verify command, judged commit/tag
 - [ ] `make docker-build && make docker-bronze` pass from a clean clone
 - [ ] `make audit-test` → `AUDIT: PASS`

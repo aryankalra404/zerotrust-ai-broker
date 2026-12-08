@@ -1,6 +1,6 @@
 # ztbroker: a zero-trust MCP security broker that asks who chose every argument
 
-Techfest 2026-27 × Zscaler "ZeroTrust AI" · Round 1 Technical Proposal · Team **TEAM_NAME** (Team ID **TEAM_ID**) ·
+Techfest 2026-27 × Zscaler "ZeroTrust AI" · Round 1 Technical Proposal · Team **TEAM_NAME** (Team ID **TM-33C03105DA0**) ·
 Repo: github.com/aryankalra404/zerotrust-ai-broker · Judged commit: **COMMIT**
 
 **Claim.** The agent never shows the broker its prompt, so ztbroker checks something it can see: where each
