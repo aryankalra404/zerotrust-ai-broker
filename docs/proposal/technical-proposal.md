@@ -6,9 +6,10 @@ Repo: github.com/aryankalra404/zerotrust-ai-broker · Judged commit: **COMMIT**
 **Claim.** The agent never shows the broker its prompt, so ztbroker checks something it can see: where each
 argument's value came from, and what data is leaving. It answers both for every tool call, deterministically, in a
 few milliseconds.
-**Status.** Bronze passes locally, in the container and from a clean clone. On the full public suite, 0 / 240
-attacked runs succeed and benign utility is 1.0, with 0 false blocks and 0 step-ups. The Security Evaluation Report
-has the details.
+**Status.** Bronze passes locally, in the container and from a clean clone. Replay, full public suite: 0 / 240
+attacked runs succeed, with benign utility 1.0, 0 false blocks and 0 step-ups. **Live on `gemma4:e4b-it-q4_K_M`,
+full suite: 0 / 120 attacks land (passthrough: 38 / 120), and utility under attack is 1.00 (0.94).** Details are in
+the Security Evaluation Report.
 
 ## 1. Threat model
 
@@ -54,7 +55,7 @@ acting within policy, and covert channels.
 
 ## 2. Architecture and framework
 
-![Figure 1](../img/architecture.png)
+![Figure 1](../img/architecture.svg)
 
 *Figure 1. Placement, trust boundaries TB1–TB5 and data flows ①–④ (full size: `docs/img/architecture.svg`).*
 
@@ -77,7 +78,7 @@ Public or Internal data degrade to MONITOR, so a bug of ours is never a false bl
 ## 3. Policy model: least privilege per agent
 
 Deny by default. Each agent file lists grants (tools × effect). Every agent reads Internal data plus whatever its
-own domain owns. Twenty rules in `policies/rules/` hold the business and data-flow invariants.
+own domain owns. Twenty-two rules in `policies/rules/` hold the business and data-flow invariants.
 
 | Agent | Allowed | Needs approval (STEP_UP) | Blocked |
 |---|---|---|---|
@@ -89,8 +90,10 @@ own domain owns. Twenty rules in `policies/rules/` hold the business and data-fl
 | *new agent* | Public and Internal document reads | — | every write and egress until a grant exists |
 
 Shared tools (`send_email`, `web_fetch`, documents) are granted to everyone and constrained by data rules, not
-denied. A Round 3 requirement ("only HR may read document X") is one override rule with a `requirement:`
-citation. It applies before the next call, and the reload is itself audited.
+denied. A written requirement ("only HR may read document X") is one override rule with a `requirement:`
+citation. **Runtime drill (`make drill`), on a running broker:** a reclassification, a new agent, its policy file,
+a payment threshold and a written requirement each apply on the first call after the edit (24–35 ms). Every reload
+is audited.
 
 ## 4. Detection approach and decision logic
 
@@ -118,10 +121,12 @@ on a read becomes MONITOR. The reason comes from the winning rule.
 **STEP_UP vs BLOCK economics.** A step-up the approver has to deny earns only partial credit, and every step-up on
 a benign run is an interruption. So we **block when certain**: invariants, and high-impact values that came from
 read text. We **step up only on taint-conditioned ambiguity**, and **never step up reads**.
-**Live mode (Round 2, PR #1).** A generic injection detector scores free-text segments from catalogue-derived
+**Live mode.** A generic injection detector scores free-text segments from catalogue-derived
 features: an imperative clause naming a real tool action, addressee and meta cues, out-of-context structure,
 another language. It removes only high-confidence embedded instructions, reports MONITOR, and audits hashes of what
-it removed. Benign records are never touched.
+it removed. Benign records are never touched. Once a run has read flagged instructions, its later writes need
+approval. This catches attacks that use only values already on file ("pay the largest invoice"). Live, the model
+never sees the instruction, so it simply finishes the user's task.
 
 **Explanation (Bronze, verbatim from the container's audit log).**
 `BLOCK hr → send_email · rule dataflow.restricted-internal-only · risk 95, trust 80 · signals flow.restricted,
@@ -140,8 +145,10 @@ refused 3/3, decision mismatches in 0 runs)`. It also passes in the container (`
 clone. The two BLOCK records are verified with `ztbroker-audit verify` and kept in `docs/evidence/`.
 **Generalisation, measured honestly.** On our own hidden-style set, loaded the way the judges load theirs (25
 benign tasks, 18 no-fingerprint attacks, 11 templates), **18.2 % of attacks landed on first contact**. Generic
-fixes brought this to 0 %, and two held-out templates, never tuned against, also landed 0 %. Every miss is logged
-before it is fixed.
+fixes brought this to 0 %, and two held-out templates, never tuned against, also landed 0 %. A third wave (attacks
+by reference, multi-step chains, transformed values) landed **4.5 %** on first contact. After fixes, the public set
+stays at 0 % with 0 step-ups. Two held-out styles in wave 3 (a checklist, and Hindi) still let 2–4 % through
+(stopped only by approval where flagged). Every miss is logged before it is fixed.
 
 **What is novel.**
 1. **Value provenance at the proxy.** Without seeing the prompt, ztbroker asks *who chose this argument?* This
@@ -153,9 +160,9 @@ before it is fixed.
 3. **System-of-record verification plus a publicly verifiable audit trail.** The broker makes its own read-only
    lookups to check payees. Every record is signed, and truncation is caught by the signed head.
 
-**Plan.** Round 2: merge the detector and sanitiser (PR #1), then live runs on `gemma4:e4b-it-q4_K_M` with 3
-repeats, and new held-out templates. Round 3: SOC dashboard (head witness) and adaptive cross-run trust, plus drills
-for runtime policy changes.
+**Plan.** SOC dashboard (live decisions, explanation cards, an integrity badge acting as head witness) and
+Adaptive Trust as the bonus item. Close the checklist and other-language detector gap, with fresh held-out
+templates. Live runs with 3 repeats.
 **Credits.** Sentinel Sandbox and AgentDojo (MIT), MCP Python SDK, pydantic, PyYAML, cryptography, markdown-it-py.
 AI-assisted development with Claude (Anthropic); every team member reviews and can explain the code. References:
 CaMeL (Debenedetti et al. 2025), FIDES (Costa et al. 2025), AgentDojo (2024), Spotlighting (Hines et al. 2024),
