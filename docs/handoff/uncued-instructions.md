@@ -42,8 +42,8 @@ and minutes (was 0.017). Public is 0 / 0 / 0 and the hidden benign step-up rate 
 eval: 0 of 54 benign fields removed (6 notices, 15 more on external stores), p50 / p99 0.2 / 0.5 ms per field.
 Removal for checklist and minutes stays at 14 % by design: uncued orders are counted, not removed.
 
-## Still to do
+## Finished (2026-12-08)
 
-1. Add an "After the fix" table (the rows above) to the "Uncued instructions" section of `docs/evaluation.md`, merge
-   main, and open the PR (one-line title, no attribution).
-2. Honesty note: the minutes template ran on 4c003a1 before 9546591, so its number is no longer unseen.
+Main merged in (`33f9976`), ADR renumbered to 0018 (the SOC dashboard uses 0017), all 15 templates plus the 7
+generalisation variants re-run on the merged code: 0 attack success everywhere (romanised Hindi 0.020 → 0), 0 false
+blocks, hidden benign step-up 0.071 unchanged. Table in `docs/evaluation.md`, "After the fix (ADR 0018)".
