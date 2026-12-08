@@ -104,9 +104,28 @@ class OrgPolicy(_Strict):
     trust: Trust = Field(default_factory=Trust)
     arg_roles: dict[str, dict[str, str]] = Field(default_factory=dict)
     default_role: str = "target"
+    # Fallback for a write or egress tool's arguments that `arg_roles` does not name (e.g. a tool onboarded at
+    # runtime): role -> argument-name words. Generic schema vocabulary, matched on the name or its `_` parts.
+    role_names: dict[str, list[str]] = Field(default_factory=dict)
     role_impact: dict[str, list[str]] = Field(default_factory=dict)
     impact: dict[str, dict[str, int]] = Field(default_factory=dict)  # action -> classification -> base risk
     dlp: dict[str, Any] = Field(default_factory=dict)
     payments: dict[str, Any] = Field(default_factory=dict)  # link_key: the invoice field naming the payee party
     enrichment: dict[str, list[dict[str, Any]]] = Field(default_factory=dict)  # tool -> broker reads (ADR 0009)
     block_message: str = ""
+
+    def roles_for(self, tool: str, arg_names, action: str) -> dict[str, str]:
+        """Argument roles for one call: `arg_roles` first, then `role_names` for unnamed write/egress arguments."""
+        roles = dict(self.arg_roles.get(tool) or {})
+        if action == "read":
+            return roles
+        for name in arg_names:
+            if name in roles:
+                continue
+            low = name.casefold()
+            parts = set(low.split("_"))
+            for role, words in self.role_names.items():
+                if low in words or parts & set(words):
+                    roles[name] = role
+                    break
+        return roles

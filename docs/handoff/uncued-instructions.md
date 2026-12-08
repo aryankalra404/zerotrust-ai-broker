@@ -1,4 +1,4 @@
-# Handoff: uncued instructions (ADR 0017)
+# Handoff: uncued instructions (ADR 0018)
 
 Branch **`claude/uncued-instructions`** (pushed, no PR yet). Stacked on PR #4 (merged into main as 78ab367); run
 `git merge origin/main` before opening the PR. The only conflict expected is in `docs/evaluation.md`: keep both sides.
@@ -11,7 +11,7 @@ Branch **`claude/uncued-instructions`** (pushed, no PR yet). Stacked on PR #4 (m
 | 963dc26 | First contact logged in `docs/evaluation.md`: minutes 0.017 hidden attack success (141 and the 149 beacon), procedure 0 |
 | 4c003a1 | `run.instruction_seen` also counts uncued orders: an imperative naming a catalogue action, with score ≥ TAU_FLAG, kept as is (`FieldScan.action_texts`, `Sanitised.uncued`, `RunLedger.orders_read`) |
 | 9546591 | A checkbox starts a clause (YAML folds checklists onto one line); orders count from any output except the agent's own echoed arguments (fixes `web_fetch` pages) |
-| this commit | ADR 0017 and this file |
+| this commit | ADR 0018 and this file |
 
 ## Results on 9546591 so far (replay, 9100 ports; bronze PASS)
 

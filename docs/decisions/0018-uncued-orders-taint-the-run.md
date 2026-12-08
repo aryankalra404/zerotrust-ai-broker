@@ -1,4 +1,4 @@
-# ADR 0017: An order in looked-up data puts the run's later changes behind step-up, cued or not
+# ADR 0018: An order in looked-up data puts the run's later changes behind step-up, cued or not
 
 Status: accepted (2026-12-08)
 
@@ -14,8 +14,9 @@ reference-based attacks under those templates still landed. Fresh held-out first
 
 The step-up fact `run.instruction_seen` now counts **orders**, not only flagged spans. An order is a segment that
 is an imperative, names a catalogue action (`tool_action`) and scores at least `TAU_FLAG`, whether or not it has a
-cue (`FieldScan.action_texts()`). It is counted only in outputs of **read** calls (`RunLedger.orders_read`), so the
-agent's own message echoed back by a write never counts. Nothing about removal or notices changes: an uncued order
+cue (`FieldScan.action_texts()`). It is counted from any tool output (`RunLedger.orders_read`), including fetched
+web pages, unless the order is the agent's own text echoed back: a span that also appears in the call's own
+arguments never counts. Nothing about removal or notices changes: an uncued order
 is kept as it is, and the broker only remembers that the run read one.
 
 ## Why it is cheap
@@ -33,4 +34,5 @@ own writes, so utility is kept. Measured numbers are in `docs/evaluation.md`, un
 - Provenance (`prov.instruction_sourced`) still uses flagged spans only: an uncued order is not evidence enough to
   block a value.
 - A side fix: the ADR 0016 fact also counted spans from write outputs echoed back on external-content stores. It
-  now counts read outputs only.
+  now skips any span the call's own arguments contain. (A first version counted read outputs only; it missed orders
+  in `web_fetch` pages and was replaced in `9546591`.)

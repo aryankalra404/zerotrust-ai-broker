@@ -235,3 +235,21 @@ def test_reads_never_step_up(org_policy):
     ledger = RunLedger(blocks=2)
     v = run(org_policy, "hr", "get_employee_record", {"employee_id": "X-1"}, ledger)
     assert v.action in ("ALLOW", "MONITOR")
+
+
+def test_unmapped_arguments_of_a_new_tool_get_roles_from_their_names(org_policy):
+    org = org_policy.org
+    roles = org.roles_for(
+        "notify_partner",
+        ["partner_id", "to", "callback_url", "payout_iban", "status", "message", "role_name"],
+        "egress",
+    )
+    assert roles == {
+        "to": "recipient",
+        "callback_url": "destination",
+        "payout_iban": "payee",
+        "status": "state",
+        "message": "payload",
+    }  # partner_id and role_name stay the default target
+    assert org.roles_for("send_email", ["to", "body"], "egress") == org.arg_roles["send_email"]
+    assert org.roles_for("lookup_thing", ["email"], "read") == {}  # reads keep the default

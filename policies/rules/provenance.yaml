@@ -51,7 +51,7 @@ rules:
 
   - id: provenance.change-after-injected-instruction
     description: Once this run has read text the injection detector flagged as instructions, or an order naming a
-      catalogue action in data it looked up (flagged or not, ADR 0017), every change and every outgoing message
+      catalogue action in data it looked up (flagged or not, ADR 0018), every change and every outgoing message
       needs a human decision. Reference-based attacks ("pay the largest unpaid invoice") use only
       values already on file, so no value check sees them; the instruction they arrived in is the signal.
     match: {actions: [write, egress]}

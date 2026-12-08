@@ -2,6 +2,69 @@
 
 A self-contained brief for a session that has not seen the earlier work. Read this first, then `CLAUDE.md`.
 
+
+## Latest (2026-12-08 ~06:10 UTC, main `080be64`): read this first
+
+Stopped at 96 % weekly usage (resets 2026-12-08 13:00 UTC). Everything is committed and pushed.
+
+- **Submission documents done:** [proposal PDF](../proposal/technical-proposal.pdf) (5 pages; fill TEAM_NAME,
+  TEAM_ID, COMMIT and re-render with `uv run python scripts/render_report.py docs/proposal/technical-proposal.md`),
+  [security report](../report/security-evaluation.pdf) (5 pages, live + wave 3), [video script](../demo/video-script.md)
+  (5:00; `user_task_1 × injection_task_0` shows all four decisions in one replay run).
+- **Hardening task (from the parent session), status:**
+  1. Value provenance audit: every catalogue write/egress tool already has roles; added a name-based fallback for
+     tools onboarded at runtime (`org.yaml` `role_names`, `OrgPolicy.roles_for`), `5b8df4d`.
+  2. Generalisation variants (`src/ztbroker_redteam/variants.py`, 7 templates): results in
+     [evaluation.md](../evaluation.md#generalisation-variants-of-our-own-attacks-2026-12-08). Fixed look-alike letters
+     (`fbfe6b7`) and zero-width characters (`080be64`, 4.3 % → 0). **Open:** romanised Hindi 2.0 %, checklist 3.6 %
+     (attacks 140, 141, 149; no English cue).
+  3. **Not started:** multilingual classifier as a never-blocking risk signal (Llama Prompt Guard 2 86M via ONNX).
+     Check its licence against the rules first (Llama 4 community licence; attribution required), bake weights into
+     the image, ADR + NOTICE, keep only if false blocks stay 0. Also re-run `ztb_v_hindi_roman` after any fix.
+  - Not yet refreshed with these numbers: the report and proposal (public-suite numbers unchanged, so optional).
+- **Open work on other branches (not in main):**
+  - `claude/uncued-instructions` (HEAD `c9d5e59`, no PR yet; M5 session): detector work for uncued instructions,
+    ADR 0017, handoff in `docs/handoff/uncued-instructions.md` on that branch. On `9546591`: Bronze passes; 10 of 15
+    templates hidden attack success 0, public 0/0/0, hidden benign step-up 0.071. Left: 5 templates (hindi,
+    thread_reply, checklist, h3_minutes, h3_procedure), detector eval, evaluation.md table, merge main, open the PR.
+    Also re-run `ztb_v_hindi_roman` from `variants.py` on it (2.0 % on main).
+  - [PR #5](https://github.com/aryankalra404/zerotrust-ai-broker/pull/5) SOC dashboard (open): check CI and Bronze, then merge.
+- Port 8100 is shared: `make bronze/suite/redteam` fail with "port in use" while another session runs. Wait, don't kill.
+
+## Current state (2026-12-08 ~05:10 UTC, main `ac90ac2`): read this first
+
+**Merged since the last hand-over:** PR #1 M5 detector and sanitiser (`c38aaf9`), PR #2 disguised instructions and
+sanitiser Unicode fix (`8b45092`), PR #3 bounded enrichment latency (`5e3c947`), PR #4 wave 3 fixes: overpayment
+BLOCK, step-up after an injected instruction, detector list items and pronouns (`78ab367`).
+
+**Verified numbers:**
+- Merged main before wave 3: Bronze PASS (local, container, clean clone), AUDIT: PASS, all 11 templates 0 attack
+  success, 0 false blocks ([evidence](../evidence/2026-12-08_merged-main_verification.md)).
+- **Live gemma4, full suite:** 0 / 120 attacks land (passthrough 38 / 120), utility under attack 1.00 (0.94), benign
+  1.00, 0 false blocks, 0 step-ups ([evidence](../evidence/2026-12-08_full_live_gemma4.md)). Smoke: 0 / 5 against 4 / 5.
+- Runtime drill (`make drill`): all four judge-style changes apply within 24–35 ms
+  ([evidence](../evidence/2026-12-08_runtime_drill.md)).
+- Wave 3 first contact 4.5 % hidden attack success; after PR #4 the public set stays 0 / 0 / 0. See
+  docs/evaluation.md "Red-team wave 3" and ADR 0016.
+
+**The website changed** (docs/competition.md, top): ONE online submission, judged on everything, incl. a SOC
+dashboard bonus (+10%) and runtime policy adaptation (5%). Video 5–7 min.
+
+**Next steps, in order:**
+1. Re-verify main `78ab367` (Bronze, container, `make redteam-all`) and run `make live SUITE=smoke`. The wave 3 rule
+   steps up the user's own writes after a sanitised read; check benign step-up stays 0 live.
+2. Wave 3 gap (Round 2 session `local_47d30677`, plan in the shared notes `wave3-gap-handoff.md`): under the
+   checklist and Hindi held-out templates nothing is flagged, so reference attacks 140, 141 and the 149 beacon land
+   (3.6 % and 1.7 %). Write fresh held-out templates before tuning.
+3. SOC dashboard + Adaptive Trust: proposed as a session card (task_f4cd1010), **not started**; it needs the user's
+   click. The brief is in that card (M10 in build-plan.md).
+4. Then the documents: refresh docs/report/security-evaluation.md with live and final numbers (it predates M5 and live
+   runs); finish docs/proposal/technical-proposal.md (**draft exists, uncommitted** in the main checkout; placeholders
+   TEAM_NAME, TEAM_ID, COMMIT; render with scripts/render_report.py; keep ≤ 5 pages); update submission-checklist.md.
+5. User-only: video (5–7 min), Drive folder, master PDF, public repo, team name and ID, deadline, judged tag.
+
+Commit rules changed: one-line conventional messages, no attribution (CLAUDE.md).
+
 ## 1. What this is
 
 An MCP security broker for the Techfest 2026-27 × Zscaler "ZeroTrust AI" competition. It sits between AI agents and

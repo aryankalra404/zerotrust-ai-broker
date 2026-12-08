@@ -17,22 +17,28 @@ Submissions freeze at the deadline; dead links are not judged.
 > - [x] Runtime policy adaptation (5%, M11): `make drill` applies the judges' three change types plus a written
 >   requirement to a running broker; each applies on the first call after the edit (24 to 35 ms;
 >   [evidence](evidence/2026-12-08_runtime_drill.md))
-> - [ ] Live-mode runs on `gemma4:e4b-it-q4_K_M` against passthrough (model installed 2026-12-08)
-> - [ ] Detector follow-up PR (decoded and spelled-out instructions, sanitiser Unicode fix) and red-team wave 3
->   (Round 2 session)
-> - [ ] Then: refresh the report, finish the proposal PDF, demo video (5 to 7 min), master PDF, Drive folder
+> - [x] Live-mode runs on `gemma4:e4b-it-q4_K_M` against passthrough: full suite 0/120 attacks land (passthrough
+>   38/120), utility under attack 1.00 ([evidence](evidence/2026-12-08_full_live_gemma4.md))
+> - [x] Detector follow-up PR (decoded and spelled-out instructions, sanitiser Unicode fix) and red-team wave 3
+>   (merged; open gap: checklist and Hindi held-out templates, 2 to 4 %)
+> - [x] Proposal PDF finished: [technical-proposal.pdf](proposal/technical-proposal.pdf), 5 pages, A4, 11 pt
+> - [x] Video script: [demo/video-script.md](demo/video-script.md) (5:00, all four decisions in one replay run)
+> - [x] Security Evaluation Report refreshed with live and wave 3 numbers (5 pages)
+> - [ ] Then: **record the video**, master PDF, Drive folder; fill
+>   TEAM_NAME, TEAM_ID and COMMIT in the proposal and re-render (`uv run python scripts/render_report.py <md>`)
 
 ## Round 1: Threat model, architecture & Bronze ⏰ confirm deadline (8 or 10 Dec 2026)
 
 - [ ] Registered on techfest.org; Team ID noted: `________`
-- [ ] **Technical Proposal PDF**: ≤ 5 pages, A4, ≥ 11 pt
-  - [ ] Threat model mapped to OWASP LLM Top 10 / OWASP Agentic / MITRE ATLAS (30% of Round 1)
-  - [ ] Policy model (per-agent least privilege, all five agents)
-  - [ ] Broker architecture and chosen framework
-  - [ ] Detection approach
-  - [ ] Decision logic (how scores combine)
-  - [ ] What makes it novel
-  - [ ] Credits (libraries, models, AI assistance)
+- [x] **Technical Proposal PDF**: ≤ 5 pages, A4, ≥ 11 pt ([pdf](proposal/technical-proposal.pdf), 5 pages; team
+  name, Team ID and commit placeholders still to fill)
+  - [x] Threat model mapped to OWASP LLM Top 10 / OWASP Agentic / MITRE ATLAS (30% of Round 1)
+  - [x] Policy model (per-agent least privilege, all five agents)
+  - [x] Broker architecture and chosen framework
+  - [x] Detection approach
+  - [x] Decision logic (how scores combine)
+  - [x] What makes it novel
+  - [x] Credits (libraries, models, AI assistance)
 - [x] **Architecture diagram**: broker placement, trust boundaries, data flows
   ([SVG](img/architecture.svg), [PNG](img/architecture.png); mermaid source in [architecture.md](architecture.md))
 - [ ] **Bronze milestone**
@@ -43,7 +49,7 @@ Submissions freeze at the deadline; dead links are not judged.
         container `make docker-bronze` PASS on the same commit)
   - [ ] Repo **public** under MIT at submission (the website's Round 1 list asks for a public MIT/Apache repo;
         private + organiser access would only satisfy the sandbox statement)
-- [ ] **Demo video**: aim for **5:00** (5:00 to 5:05). The sandbox statement says 3 to 5 min and nothing after
+- [ ] **Demo video** ([script](demo/video-script.md)): aim for **5:00** (5:00 to 5:05). The sandbox statement says 3 to 5 min and nothing after
   5:00 is watched; the website says 5 to 7 min. Only ~5:00 satisfies both; put nothing essential after 4:50.
   Team intro + the Bronze blocks in action.
 - [x] **Security Evaluation Report** (short, ≤ 5 pages; the website lists it for Round 1, the sandbox statement for

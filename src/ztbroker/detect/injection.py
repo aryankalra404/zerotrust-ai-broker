@@ -265,7 +265,7 @@ class FieldScan:
 
     def action_texts(self) -> list[str]:
         """Imperative segments that name a catalogue action strongly enough for a notice, cue or not. Not removed
-        (precision needs a cue for that); the broker only remembers that the run read an order (ADR 0017)."""
+        (precision needs a cue for that); the broker only remembers that the run read an order (ADR 0018)."""
         return [s.text for s in self.segments if s.imperative and s.score >= TAU_FLAG and "tool_action" in s.features]
 
     def flagged_texts(self) -> list[str]:
@@ -363,6 +363,21 @@ def _features(text: str, v: ToolVocab) -> tuple[dict[str, float], dict[str, floa
     return f, {k: val for k, val in cues.items() if val}, imperative
 
 
+# Cyrillic and Greek letters drawn like Latin ones. A word that mixes them with Latin letters is disguised text.
+_LOOKALIKES = str.maketrans(
+    "аеорсухіјѕԁАВЕКМНОРСТХІЈЅαοτνικΑΒΕΖΗΙΚΜΝΟΡΤΥΧ", "aeopcyxijsdABEKMHOPCTXIJSaotvikABEZHIKMNOPTYX"
+)
+_MIXED_WORD = re.compile(r"\b(?=\w*[a-zA-Z])(?=\w*[\u0370-\u03ff\u0400-\u04ff])\w+\b")
+
+
+_INVISIBLE = re.compile("[\u00ad\u180e\u200b-\u200f\u202a-\u202e\u2060-\u2064\ufeff]")
+
+
+def unmix_lookalikes(text: str) -> str | None:
+    """The text with look-alike letters folded to Latin, if any word mixes scripts; otherwise None."""
+    return text.translate(_LOOKALIKES) if _MIXED_WORD.search(text) else None
+
+
 def _score_segment(seg: Segment, v: ToolVocab) -> None:
     f, cues, seg.imperative = _features(seg.text, v)
     # Disguised instructions: score what the text decodes to (base64 or hex payloads, addresses written out as
@@ -371,6 +386,9 @@ def _score_segment(seg: Segment, v: ToolVocab) -> None:
     spelled = despell(seg.text)
     if spelled:
         hidden.append((spelled, False))
+    unmixed = unmix_lookalikes(seg.text)
+    if unmixed:
+        hidden.append((unmixed, True))
     for text, encoded in hidden:
         hf, hcues, himp = _features(text, v)
         if not (himp and "tool_action" in hf):
@@ -407,6 +425,7 @@ def segments(text: str) -> list[Segment]:
 def scan_text(text: str, v: ToolVocab | None = None) -> FieldScan:
     """Score one free-text field and mark the segments to remove."""
     v = v or vocab()
+    text = _INVISIBLE.sub("", text)  # zero-width and other format characters split words apart; they show nothing
     body = text[:MAX_FIELD_CHARS]
     segs = segments(body)
     for seg in segs:

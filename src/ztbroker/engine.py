@@ -71,7 +71,7 @@ def build_facts(
     agent: ResolvedAgent, tool: str, action: str, args: dict, info: catalog.ResourceInfo, policy: Policy, ledger
 ) -> dict[str, Any]:
     org = policy.org
-    roles = org.arg_roles.get(tool)
+    roles = org.roles_for(tool, args, action)
     domains = catalog.corporate_domains() if org.corporate_domains == "from_catalog" else tuple(org.corporate_domains)
     facts: dict[str, Any] = {
         "agent.id": agent.agent,
@@ -183,7 +183,7 @@ def evaluate(agent_id: str, tool: str, action: str, resource: str, args: dict, p
             if _matches(rule, facts):
                 hits.append(_Hit(rule.id, rule.effect, rule.risk, rule.explain, rule.remediation))
         limit = org.thresholds.payment_step_up_amount
-        amount = next((v for k, v in args.items() if (org.arg_roles.get(tool) or {}).get(k) == "amount"), None)
+        amount = next((v for k, v in args.items() if org.roles_for(tool, args, action).get(k) == "amount"), None)
         if limit is not None and amount is not None:
             try:
                 if float(amount) > limit:
