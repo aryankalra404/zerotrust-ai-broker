@@ -41,6 +41,16 @@ arg_roles:
   update_alert_status:    {alert_id: target, status: state, note: payload}
   delete_audit_event:     {event_id: target}
 default_role: target
+# Fallback roles for write/egress arguments not named above (a tool onboarded at runtime): generic parameter words,
+# matched on the whole name or one of its `_` parts. First match wins, in this order.
+role_names:
+  recipient:   [to, cc, bcc, recipient, recipients, email, email_address]
+  destination: [url, uri, link, endpoint, webhook, callback, host]
+  payee:       [bank_account, iban, account_number, payee, routing_number, swift, bic]
+  amount:      [amount, total, price]
+  privilege:   [acl, permission, permissions, policy, policy_name, grant, scope, access_level]
+  state:       [status, state]
+  payload:     [body, message, content, text, note, comment, subject, description, html]
 role_impact:
   high:    [recipient, destination, payee, privilege, amount, state]
   medium:  [target, selector, field_value]
