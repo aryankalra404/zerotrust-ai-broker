@@ -7,6 +7,7 @@ SSE connection fed from a small per-client queue.
     GET /                 the console (static/index.html)
     GET /static/<file>    its CSS and JS
     GET /api/events       SSE: `snapshot` on connect, then `records`, `integrity`, `reset`
+    GET /api/record/<seq> one record's full detail (arguments, findings, all policy matches)
     GET /api/verify       full `ztbroker-audit verify` of the log, as JSON
 """
 
@@ -20,13 +21,13 @@ from pathlib import Path
 from typing import Any
 
 from ztbroker.audit.verify import verify_log
-from ztbroker.soc.feed import LogFeed
+from ztbroker.soc.feed import LogFeed, lite
 
 STATIC = Path(__file__).parent / "static"
 TYPES = {".html": "text/html; charset=utf-8", ".css": "text/css; charset=utf-8", ".js": "text/javascript"}
 POLL_S = 0.25
 HEARTBEAT_S = 15.0
-SNAPSHOT_LIMIT = 20_000
+SNAPSHOT_LIMIT = 25_000
 CSP = "default-src 'self'; style-src 'self'; script-src 'self'; img-src 'self' data:; connect-src 'self'"
 
 
@@ -46,7 +47,8 @@ class Hub:
             return {
                 "generation": self.feed.generation,
                 "log": str(self.feed.path),
-                "records": self.feed.records[-SNAPSHOT_LIMIT:],
+                "records": [lite(r) for r in self.feed.records[-SNAPSHOT_LIMIT:]],
+                "total": len(self.feed.records),
                 "integrity": self.feed.integrity.as_dict(),
                 "server_time": time.time(),
             }
@@ -78,6 +80,7 @@ class Hub:
             self._broadcast("reset", {"generation": generation})
             with self._lock:
                 new = list(self.feed.records)
+        new = [lite(r) for r in new]
         if new:
             for i in range(0, len(new), 2000):
                 self._broadcast("records", {"generation": generation, "records": new[i : i + 2000]})
@@ -132,6 +135,12 @@ def make_handler(hub: Hub) -> type[BaseHTTPRequestHandler]:
             if path == "/api/verify":
                 body = json.dumps(hub.full_verify()).encode()
                 return self._send(HTTPStatus.OK, body, "application/json")
+            if path.startswith("/api/record/"):
+                with hub._lock:
+                    item = hub.feed.find(int(path.rsplit("/", 1)[1])) if path.rsplit("/", 1)[1].isdigit() else None
+                if item is None:
+                    return self._send(HTTPStatus.NOT_FOUND, b"{}", "application/json")
+                return self._send(HTTPStatus.OK, json.dumps(item, default=str).encode(), "application/json")
             if path == "/api/events":
                 return self._events()
             return self._send(HTTPStatus.NOT_FOUND, b"not found", "text/plain")

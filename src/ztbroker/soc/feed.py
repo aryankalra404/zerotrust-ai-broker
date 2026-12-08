@@ -96,6 +96,22 @@ def compact(record: dict[str, Any]) -> dict[str, Any]:
     return out
 
 
+DETAIL_ONLY = ("args", "findings", "policies", "policy_version", "claimed", "flag", "hash")
+
+
+def lite(item: dict[str, Any]) -> dict[str, Any]:
+    """What the stream needs: the full item minus fields only the detail drawer shows (fetched on demand), and
+    minus the explanation text of ALLOW calls. Keeps the SSE snapshot small for logs with tens of thousands of calls."""
+    out = {k: v for k, v in item.items() if k not in DETAIL_ONLY}
+    if item.get("event") == "tool_call" and item.get("decision") == "ALLOW":
+        out.pop("reason", None)
+        out.pop("remediation", None)
+        out["signals"] = {}
+    if item.get("agent") == "unverified":
+        out["claimed"] = item.get("claimed")
+    return out
+
+
 @dataclass
 class Integrity:
     state: str = "waiting"  # waiting | verified | broken
@@ -140,7 +156,7 @@ class LogFeed:
         self.fingerprint = fingerprint
         self.key_source = key_source or ("pinned key" if pinned else "log_start (not pinned)")
         self.max_records = max_records
-        self.records: list[dict[str, Any]] = []
+        self.records: list[dict[str, Any]] = []  # full compact items, oldest first
         self.integrity = Integrity(key_source=self.key_source)
         self.generation = 0  # bumps on every reset, so clients know to drop what they hold
         self._witness: tuple[str, int, str] | None = None  # (log identity, seq, hash) of the highest head seen
@@ -161,6 +177,16 @@ class LogFeed:
         self.generation += 1
         witness = self._witness[1] if self._witness else None
         self.integrity = Integrity(key_source=self.key_source, witness_seq=witness)
+
+    def find(self, seq: int) -> dict[str, Any] | None:
+        lo, hi = 0, len(self.records)
+        while lo < hi:  # records are in seq order
+            mid = (lo + hi) // 2
+            if (self.records[mid].get("seq") or 0) < seq:
+                lo = mid + 1
+            else:
+                hi = mid
+        return self.records[lo] if lo < len(self.records) and self.records[lo].get("seq") == seq else None
 
     # -- polling -----------------------------------------------------------------------------------------------
 

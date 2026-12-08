@@ -60,7 +60,7 @@ const pct = (a, b) => (b ? `${((100 * a) / b).toFixed(1)}%` : "–");
 const isCall = (r) => r.event === "tool_call";
 const tsOf = (r) => (r._t ??= Date.parse(r.ts));
 const timeOf = (r) => (r.ts || "").slice(11, 23);
-const shortRun = (id) => (id ? id.slice(0, 8) : "–");
+const shortRun = (id) => (id ? id.slice(0, 6) : "–");
 const num = (v, d = 0) => (v === null || v === undefined || Number.isNaN(v) ? "–" : Number(v).toFixed(d));
 
 function quantile(sorted, q) {
@@ -561,8 +561,12 @@ function fmtAge(s) {
 
 // ---------------------------------------------------------------- detail drawer
 
-function openDetail(r) {
+async function openDetail(r) {
   state.selectedSeq = r.seq;
+  try {
+    const res = await fetch(`/api/record/${r.seq}`);
+    if (res.ok) r = { ...r, ...(await res.json()), ok: r.ok };
+  } catch (_) { /* show what the stream has */ }
   $("d-title").replaceChildren(
     el("span", { class: `pill ${isCall(r) ? r.decision : "SYS"}`, text: isCall(r) ? LABEL[r.decision] : "SYSTEM" }),
     "  ", `seq ${r.seq}`);
