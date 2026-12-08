@@ -97,16 +97,22 @@ def compact(record: dict[str, Any]) -> dict[str, Any]:
 
 
 DETAIL_ONLY = ("args", "findings", "policies", "policy_version", "claimed", "flag", "hash")
+INJECTED_SIGNAL = "run.instruction_seen"  # set on every later call of a run whose tool output carried instructions
 
 
 def lite(item: dict[str, Any]) -> dict[str, Any]:
     """What the stream needs: the full item minus fields only the detail drawer shows (fetched on demand), and
-    minus the explanation text of ALLOW calls. Keeps the SSE snapshot small for logs with tens of thousands of calls."""
+    minus the explanation text of ALLOW calls. Keeps the SSE snapshot small for logs with tens of thousands of calls.
+    The evidence the incident view groups runs by is kept: which output fields were sanitised, and whether the run
+    had already read injected instructions."""
     out = {k: v for k, v in item.items() if k not in DETAIL_ONLY}
+    if item.get("findings"):
+        out["findings"] = [{k: f.get(k) for k in ("field", "action") if k in f} for f in item["findings"]]
     if item.get("event") == "tool_call" and item.get("decision") == "ALLOW":
         out.pop("reason", None)
         out.pop("remediation", None)
-        out["signals"] = {}
+        signals = item.get("signals") or {}
+        out["signals"] = {INJECTED_SIGNAL: True} if signals.get(INJECTED_SIGNAL) else {}
     if item.get("agent") == "unverified":
         out["claimed"] = item.get("claimed")
     return out

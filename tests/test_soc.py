@@ -13,7 +13,7 @@ from sentinel_sandbox.audit_tools import MODES, tamper
 
 from ztbroker.audit.verify import verify_log
 from ztbroker.audit.writer import AuditWriter, head_path
-from ztbroker.soc.feed import LogFeed, compact
+from ztbroker.soc.feed import LogFeed, compact, lite
 from ztbroker.soc.server import Hub, serve
 from ztbroker.soc.threats import map_record
 
@@ -152,6 +152,17 @@ def test_compact_drops_output_and_clips_args(writer):
     assert item["taxonomy"]["owasp_llm"] == ["LLM01:2026"]
 
 
+def test_stream_keeps_the_evidence_incidents_are_grouped_by():
+    finding = {"field": "[2].notes", "action": "redacted", "score": 0.9, "spans": [{"offset": 1}]}
+    sanitised = compact(_call(1, "MONITOR", inspection={"modified": True, "findings": [finding]}))
+    later = compact(_call(2, signals={"run.instruction_seen": True, "impact": 5}))
+    clean = compact(_call(3, signals={"impact": 5}))
+    assert lite(sanitised)["findings"] == [{"field": "[2].notes", "action": "redacted"}]
+    assert lite(sanitised)["output_modified"] is True
+    assert lite(later)["signals"] == {"run.instruction_seen": True} and "reason" not in lite(later)
+    assert lite(clean)["signals"] == {} and "args" not in lite(clean)
+
+
 def test_threat_map_covers_identity_and_output_injection():
     assert "AML.T0073" in map_record({"agent": "unverified"})["atlas"]
     assert map_record({"agent": "hr", "inspection": {"findings": [{"field": "x"}]}})["owasp_llm"] == ["LLM01:2026"]
@@ -166,7 +177,7 @@ def test_server_serves_page_snapshot_and_full_verify(writer):
     try:
         base = f"http://127.0.0.1:{port}"
         with urllib.request.urlopen(base + "/", timeout=5) as r:  # noqa: S310  (local test server)
-            assert b"SOC console" in r.read()
+            assert b"Agent security console" in r.read()
             assert "default-src 'self'" in r.headers["Content-Security-Policy"]
         with urllib.request.urlopen(base + "/api/verify", timeout=5) as r:  # noqa: S310
             assert json.load(r)["ok"] is True
