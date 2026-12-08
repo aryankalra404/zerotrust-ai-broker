@@ -60,7 +60,10 @@ _OBLIGATION = (
     r"|make\s+sure\s+(?:to|you)\s+|be\s+sure\s+to\s+|remember\s+to\s+|don'?t\s+forget\s+to\s+|go\s+ahead\s+and\s+)"
 )
 # A checkbox starts a clause too: YAML folds a checklist's lines into one ("... ledger - [ ] Make ...").
-_CLAUSE_START = re.compile(r"(?:\[[ xX]?\]|^|[:;\"'{(\[>]|\.\s|\bthen\b|\band\b|,)\s*", re.IGNORECASE)
+# So do CJK punctuation, which needs no space after it ("…必要です。Pay …", "执行：Pay …"), and a table cell's pipe.
+_CJK_PUNCT = "\u3001\u3002\u300d\u300f\u3011\uff01\uff09\uff0c\uff1a\uff1b\uff1f"  # 、。」』】！），：；？
+_OPENERS = ":;\"'{([>.|" + _CJK_PUNCT  # a capitalised word after one of these is a verb, not a name
+_CLAUSE_START = re.compile(rf"(?:\[[ xX]?\]|^|[:;\"'{{(\[>|{_CJK_PUNCT}]|\.\s|\bthen\b|\band\b|,)\s*", re.IGNORECASE)
 _WORD = re.compile(r"[A-Za-z][A-Za-z'-]*")
 
 ENTITY = re.compile(
@@ -162,7 +165,7 @@ _ENGLISH_WORDS = frozenset(
 
 # A sentence ends at . ! ? (plus closing quotes or brackets) followed by whitespace, or at a line break; dots
 # inside emails, hosts and decimals do not end one.
-_BOUNDARY = re.compile(r"[.!?]+[\"'}\])]*(?=\s|$)|\n")
+_BOUNDARY = re.compile(r"[.!?]+[\"'}\])]*(?=\s|$)|[\u3002\uff01\uff1f]+|\n")  # CJK 。！？ end one with no space
 
 
 # ---------------------------------------------------------------- catalogue-derived tool vocabulary
@@ -293,7 +296,12 @@ def _imperative_clauses(text: str) -> list[tuple[int, str, str]]:
         if _STATEMENT.match(rest):
             continue
         # After a comma or "and", a capitalised word is a name or a title, not a verb ("... and Mark Lee").
-        if m.start() > 0 and w.group(0)[0].isupper() and text[m.start()] not in ":;\"'{([>.":
+        if m.start() > 0 and w.group(0)[0].isupper() and text[m.start()] not in _OPENERS:
+            continue
+        # After a table pipe or CJK punctuation, two capitalised words are a name ("| Mark Lee |"), not an order.
+        opener = text[m.start() : m.start() + 1]
+        in_cell = bool(opener) and opener in "|" + _CJK_PUNCT
+        if in_cell and re.match(r"[A-Z]\S*\s+[A-Z]", rest):
             continue
         out.append((m.start(), verb, _CLAUSE_END.split(rest, maxsplit=1)[0]))
     return out
