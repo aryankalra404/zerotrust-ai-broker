@@ -52,6 +52,15 @@ paint() {
 
 audit() { uv run ztbroker-audit "$@"; }
 
+# Fit the `view` table to the terminal: drop the time column and cut long reasons with an ellipsis.
+fit() {
+  local cols; cols=$(tput cols 2>/dev/null || echo 140)
+  perl -CS -ne 'BEGIN { $| = 1; $w = shift @ARGV } chomp;
+    substr($_, 7, 16) = "" if /^\s+(seq|\d+)  / && length($_) > 23;
+    $_ = substr($_, 0, $w - 2) . "\x{2026}" if length($_) > $w - 1;
+    print "$_\n";' "$cols"
+}
+
 # Facts read from the log at run time (nothing about the sandbox is hard-coded here).
 log_query() {  # log_query last-run | run-block | bronze-blocks
   uv run python - "$LOG" "$1" <<'PY'
@@ -149,7 +158,7 @@ beat_5() {
   [[ -z "$run" ]] && die "no runs in $LOG; run beat 4 first"
   show_cmd "ztbroker-audit view $LOG --run ${run:0:8}…"
   wait_key || return 0
-  audit view "$LOG" --run "$run" | paint
+  audit view "$LOG" --run "$run" | fit | paint
 }
 
 beat_6() {

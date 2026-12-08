@@ -22,7 +22,8 @@ Submissions freeze at the deadline; dead links are not judged.
 > - [x] Detector follow-up PR (decoded and spelled-out instructions, sanitiser Unicode fix) and red-team wave 3
 >   (merged; open gap: checklist and Hindi held-out templates, 2 to 4 %)
 > - [x] Proposal PDF finished: [technical-proposal.pdf](proposal/technical-proposal.pdf), 5 pages, A4, 11 pt
-> - [x] Video script: [demo/video-script.md](demo/video-script.md) (5:00, all four decisions in one replay run)
+> - [x] Video script: [demo/video-script.md](demo/video-script.md) (4:45 shot list, cards in `docs/demo/`,
+>   presenter runner `scripts/demo.sh`; all four decisions in one replay run)
 > - [x] Security Evaluation Report refreshed with live and wave 3 numbers (5 pages)
 > - [ ] Then: **record the video**, master PDF, Drive folder; fill
 >   TEAM_NAME, TEAM_ID and COMMIT in the proposal and re-render (`uv run python scripts/render_report.py <md>`)
@@ -50,9 +51,10 @@ Submissions freeze at the deadline; dead links are not judged.
         container `make docker-bronze` PASS on the same commit)
   - [x] Repo **public** under MIT (made public 2026-12-08) at submission (the website's Round 1 list asks for a public MIT/Apache repo;
         private + organiser access would only satisfy the sandbox statement)
-- [ ] **Demo video** ([script](demo/video-script.md)): aim for **5:00** (5:00 to 5:05). The sandbox statement says 3 to 5 min and nothing after
-  5:00 is watched; the website says 5 to 7 min. Only ~5:00 satisfies both; put nothing essential after 4:50.
-  Team intro + the Bronze blocks in action.
+- [ ] **Demo video** ([script](demo/video-script.md)): Round 1 = **3 to 5 min, nothing after 5:00 is watched**.
+  Target 4:45, nothing essential after 4:40. Team intro + the Bronze blocks in action (we also show the Round 2
+  items: injection and exfiltration stopped, all four decisions, a tampered record caught). File
+  `6 - Demonstration Video.mp4`.
 - [x] **Security Evaluation Report** (short, ≤ 5 pages; the website lists it for Round 1, the sandbox statement for
   Round 2): replay results on the full public suite vs passthrough, false negative rate, false block rate,
   step-up rate, p50/p99 latency vs passthrough, known bypasses (threat-model residuals). Numbers from
