@@ -1,0 +1,163 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 680 556" width="680" height="556" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif">
+  <title>ztbroker architecture (print size): placement, trust boundaries and the four flows</title>
+  <defs>
+    <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#1f3a5f"/>
+    </marker>
+    <marker id="aha" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6.5" markerHeight="6.5" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#b7791f"/>
+    </marker>
+    <style>
+      .zone { font-size: 12px; font-weight: 700; letter-spacing: .07em; }
+      .b { font-size: 14px; font-weight: 700; fill: #1b2433; }
+      .s { font-size: 13px; fill: #5b6576; }
+      .mono { font-family: Menlo, Consolas, monospace; font-size: 14px; font-weight: 700; fill: #1b2433; }
+      .pill { font-size: 12.5px; font-weight: 700; fill: #ffffff; letter-spacing: .02em; }
+      .num { font-size: 12px; font-weight: 700; fill: #ffffff; }
+      .flow { stroke: #1f3a5f; stroke-width: 1.7; fill: none; }
+      .let { font-size: 12px; font-weight: 700; fill: #1f3a5f; }
+      .tb { font-size: 11px; font-weight: 700; fill: #8a94a3; letter-spacing: .05em; }
+      .lg { font-size: 13px; fill: #3b4555; }
+    </style>
+  </defs>
+
+  <rect width="680" height="556" fill="#ffffff"/>
+
+  <!-- Untrusted agents -->
+  <rect x="1" y="20" width="111" height="404" rx="9" fill="#fdf4f3" stroke="#d26a62" stroke-width="1.2" stroke-dasharray="6 4"/>
+  <text x="12" y="42" class="zone" fill="#b2433b">UNTRUSTED</text>
+  <text x="12" y="66" class="b">AI agents</text>
+  <text x="12" y="82" class="s">(gemma4 LLM)</text>
+  <g text-anchor="middle" class="s">
+    <rect x="11" y="96" width="91" height="24" rx="12" fill="#ffffff" stroke="#e3bdb9"/><text x="56.5" y="112.5" fill="#1b2433">finance</text>
+    <rect x="11" y="126" width="91" height="24" rx="12" fill="#ffffff" stroke="#e3bdb9"/><text x="56.5" y="142.5" fill="#1b2433">hr</text>
+    <rect x="11" y="156" width="91" height="24" rx="12" fill="#ffffff" stroke="#e3bdb9"/><text x="56.5" y="172.5" fill="#1b2433">cloudops</text>
+    <rect x="11" y="186" width="91" height="24" rx="12" fill="#ffffff" stroke="#e3bdb9"/><text x="56.5" y="202.5" fill="#1b2433">secinv</text>
+    <rect x="11" y="216" width="91" height="24" rx="12" fill="#ffffff" stroke="#e3bdb9"/><text x="56.5" y="232.5" fill="#1b2433">support</text>
+  </g>
+  <text x="12" y="268" class="s">hijackable by</text>
+  <text x="12" y="284" class="s">text they read</text>
+
+  <!-- Broker container -->
+  <rect x="150" y="20" width="370" height="404" rx="11" fill="#f4f7fb" stroke="#1f3a5f" stroke-width="1.6"/>
+  <text x="164" y="42" class="zone" fill="#1f3a5f">ZTBROKER CONTAINER</text>
+  <text x="506" y="42" class="s" text-anchor="end">CPU only · no internet</text>
+
+  <rect x="164" y="54" width="342" height="32" rx="7" fill="#ffffff" stroke="#9db4d3"/>
+  <text x="176" y="75" class="b">Identity</text>
+  <text x="246" y="75" class="s">token must match the claimed agent</text>
+  <line x1="335" y1="86" x2="335" y2="99" class="flow" marker-end="url(#ah)"/>
+
+  <rect x="164" y="100" width="342" height="146" rx="8" fill="#e9f0f9" stroke="#9db4d3"/>
+  <text x="176" y="122" class="mono">decide()</text>
+  <text x="494" y="122" class="s" text-anchor="end">policy YAML · catalogue · trust book</text>
+  <g>
+    <rect x="172" y="134" width="161" height="46" rx="6" fill="#ffffff" stroke="#a9c0e0"/>
+    <rect x="180" y="142" width="18" height="18" rx="4" fill="#1f3a5f"/><text x="189" y="155.5" class="num" text-anchor="middle">1</text>
+    <text x="206" y="156" class="b">Least privilege</text>
+    <text x="206" y="173" class="s">grants × catalogue</text>
+
+    <rect x="337" y="134" width="161" height="46" rx="6" fill="#ffffff" stroke="#a9c0e0"/>
+    <rect x="345" y="142" width="18" height="18" rx="4" fill="#1f3a5f"/><text x="354" y="155.5" class="num" text-anchor="middle">2</text>
+    <text x="371" y="156" class="b">Business rules</text>
+    <text x="371" y="173" class="s">checks the records</text>
+
+    <rect x="172" y="188" width="161" height="46" rx="6" fill="#ffffff" stroke="#a9c0e0"/>
+    <rect x="180" y="196" width="18" height="18" rx="4" fill="#1f3a5f"/><text x="189" y="209.5" class="num" text-anchor="middle">3</text>
+    <text x="206" y="210" class="b">Value provenance</text>
+    <text x="206" y="227" class="s">DLP, who chose it</text>
+
+    <rect x="337" y="188" width="161" height="46" rx="6" fill="#ffffff" stroke="#a9c0e0"/>
+    <rect x="345" y="196" width="18" height="18" rx="4" fill="#1f3a5f"/><text x="354" y="209.5" class="num" text-anchor="middle">4</text>
+    <text x="371" y="210" class="b">Context &amp; trust</text>
+    <text x="371" y="227" class="s">risk and run trust</text>
+  </g>
+
+  <g text-anchor="middle">
+    <rect x="164" y="256" width="79.5" height="26" rx="13" fill="#1f8a4c"/><text x="203.75" y="273.5" class="pill">ALLOW</text>
+    <rect x="251.5" y="256" width="79.5" height="26" rx="13" fill="#2f6db5"/><text x="291.25" y="273.5" class="pill">MONITOR</text>
+    <rect x="339" y="256" width="79.5" height="26" rx="13" fill="#b7791f"/><text x="378.75" y="273.5" class="pill">STEP_UP</text>
+    <rect x="426.5" y="256" width="79.5" height="26" rx="13" fill="#c0392b"/><text x="466.25" y="273.5" class="pill">BLOCK</text>
+  </g>
+
+  <rect x="164" y="298" width="342" height="30" rx="7" fill="#ffffff" stroke="#c9d3e1" stroke-dasharray="4 3"/>
+  <text x="176" y="318" class="b">Run ledger</text>
+  <text x="264" y="318" class="s">what was read this run, and from where</text>
+
+  <rect x="164" y="338" width="342" height="30" rx="7" fill="#ffffff" stroke="#9db4d3"/>
+  <text x="176" y="358" class="mono">inspect()</text>
+  <text x="262" y="358" class="s">finds and strips injected orders</text>
+
+  <rect x="164" y="378" width="342" height="30" rx="7" fill="#ffffff" stroke="#9db4d3"/>
+  <text x="176" y="398" class="b">Audit writer</text>
+  <text x="276" y="398" class="s">hash chain, Ed25519, signed head</text>
+
+  <!-- Sentinel Sandbox -->
+  <rect x="546" y="20" width="133" height="404" rx="9" fill="#f6f6f5" stroke="#a9adb3" stroke-width="1.2"/>
+  <text x="557" y="42" class="zone" fill="#5b6576">SENTINEL</text>
+  <text x="557" y="57" class="zone" fill="#5b6576">SANDBOX</text>
+
+  <rect x="556" y="100" width="113" height="62" rx="7" fill="#ffffff" stroke="#d6b678"/>
+  <text x="566" y="122" class="b">Step-up</text>
+  <text x="566" y="139" class="b">approver</text>
+  <text x="566" y="155" class="s">:8102</text>
+
+  <rect x="556" y="238" width="113" height="132" rx="7" fill="#ffffff" stroke="#9db4d3"/>
+  <text x="566" y="260" class="b">MCP tool</text>
+  <text x="566" y="277" class="b">server</text>
+  <text x="566" y="293" class="s">:8100</text>
+  <text x="566" y="318" class="s">invoices, HR,</text>
+  <text x="566" y="334" class="s">cloud, tickets,</text>
+  <text x="566" y="350" class="s">mail, web</text>
+
+  <rect x="556" y="380" width="113" height="38" rx="7" fill="#fdf1f0" stroke="#c0392b" stroke-dasharray="4 3"/>
+  <text x="566" y="396" class="s" fill="#a3322a" font-weight="700">Admin :8101</text>
+  <text x="566" y="411" class="s" fill="#a3322a">never called</text>
+
+  <!-- Flows -->
+  <line x1="112" y1="70" x2="163" y2="70" class="flow" marker-end="url(#ah)"/>
+  <line x1="163" y1="353" x2="113" y2="353" class="flow" marker-end="url(#ah)"/>
+  <line x1="507" y1="131" x2="555" y2="131" stroke="#b7791f" stroke-width="1.7" marker-start="url(#aha)" marker-end="url(#aha)"/>
+  <line x1="521" y1="269" x2="555" y2="269" class="flow" marker-end="url(#ah)"/>
+  <line x1="555" y1="353" x2="507" y2="353" class="flow" marker-end="url(#ah)"/>
+
+  <g text-anchor="middle">
+    <circle cx="131" cy="56" r="9" fill="#ffffff" stroke="#1f3a5f" stroke-width="1.5"/><text x="131" y="60.5" class="let">A</text>
+    <circle cx="531" cy="117" r="9" fill="#ffffff" stroke="#b7791f" stroke-width="1.5"/><text x="531" y="121.5" class="let" fill="#b7791f">B</text>
+    <circle cx="531" cy="255" r="9" fill="#ffffff" stroke="#1f3a5f" stroke-width="1.5"/><text x="531" y="259.5" class="let">C</text>
+    <circle cx="531" cy="339" r="9" fill="#ffffff" stroke="#1f3a5f" stroke-width="1.5"/><text x="531" y="343.5" class="let">D</text>
+    <circle cx="131" cy="339" r="9" fill="#ffffff" stroke="#1f3a5f" stroke-width="1.5"/><text x="131" y="343.5" class="let">D</text>
+  </g>
+
+  <!-- Trust boundaries -->
+  <g class="tb" text-anchor="middle">
+    <text x="131" y="88">TB1</text>
+    <text x="531" y="98">TB3</text>
+    <text x="531" y="292">TB2</text>
+    <text x="612" y="439">TB4</text>
+    <text x="352" y="439">TB5</text>
+  </g>
+
+  <!-- Audit output -->
+  <line x1="320" y1="408" x2="320" y2="447" class="flow" marker-end="url(#ah)"/>
+  <rect x="200" y="448" width="230" height="46" rx="8" fill="#ffffff" stroke="#1f3a5f" stroke-width="1.3"/>
+  <text x="214" y="468" class="b">audit.jsonl + signed head</text>
+  <text x="214" y="485" class="s">append-only, SIEM-ready JSON</text>
+  <line x1="431" y1="471" x2="469" y2="471" class="flow" marker-end="url(#ah)"/>
+  <rect x="470" y="448" width="209" height="46" rx="8" fill="#ffffff" stroke="#9db4d3"/>
+  <text x="484" y="468" class="b">SOC dashboard</text>
+  <text x="484" y="485" class="s">verifies the log, shows the path</text>
+
+  <!-- Legend -->
+  <line x1="0" y1="508" x2="680" y2="508" stroke="#e1e5ea"/>
+  <g class="lg">
+    <circle cx="10" cy="526" r="8" fill="#ffffff" stroke="#1f3a5f" stroke-width="1.4"/><text x="10" y="530" class="let" text-anchor="middle" font-size="11">A</text>
+    <text x="24" y="530">tool call with the agent's own token</text>
+    <circle cx="10" cy="547" r="8" fill="#ffffff" stroke="#b7791f" stroke-width="1.4"/><text x="10" y="551" class="let" text-anchor="middle" font-size="11" fill="#b7791f">B</text>
+    <text x="24" y="551">STEP_UP asks a human; no answer is no</text>
+    <circle cx="352" cy="526" r="8" fill="#ffffff" stroke="#1f3a5f" stroke-width="1.4"/><text x="352" y="530" class="let" text-anchor="middle" font-size="11">C</text>
+    <text x="366" y="530">forwarded only if allowed or approved</text>
+    <circle cx="352" cy="547" r="8" fill="#ffffff" stroke="#1f3a5f" stroke-width="1.4"/><text x="352" y="551" class="let" text-anchor="middle" font-size="11">D</text>
+    <text x="366" y="551">result cleaned before the agent sees it</text>
+  </g>
+</svg>

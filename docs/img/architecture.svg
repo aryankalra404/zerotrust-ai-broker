@@ -1,179 +1,212 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1290 615" width="1290" height="615" font-family="Helvetica, Arial, sans-serif">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1240 650" width="1240" height="650" font-family="'Helvetica Neue', Helvetica, Arial, sans-serif">
   <title>ztbroker architecture: placement, trust boundaries and data flows</title>
   <defs>
-    <marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-      <path d="M0,0 L10,5 L0,10 z" fill="#37474f"/>
+    <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#1f3a5f"/>
     </marker>
-    <marker id="ab" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
-      <path d="M0,0 L10,5 L0,10 z" fill="#1565c0"/>
+    <marker id="ahg" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#6b7686"/>
+    </marker>
+    <marker id="aha" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#b7791f"/>
     </marker>
     <style>
-      .zone{fill:#fafafa;stroke:#90a4ae;stroke-width:1.2}
-      .bad{fill:#fff5f5;stroke:#c62828;stroke-width:1.2;stroke-dasharray:6 4}
-      .trust{fill:#f3f8ff;stroke:#1565c0;stroke-width:1.6}
-      .box{fill:#ffffff;stroke:#546e7a;stroke-width:1.1}
-      .pdp{fill:#e8f1fb;stroke:#1565c0;stroke-width:1.1}
-      .stage{fill:#ffffff;stroke:#1565c0;stroke-width:1}
-      .off{fill:#ffebee;stroke:#c62828;stroke-width:1.2;stroke-dasharray:5 3}
-      .ext{fill:#ffffff;stroke:#546e7a;stroke-width:1.1}
-      .ln{fill:none;stroke:#37474f;stroke-width:1.4}
-      .lb{fill:none;stroke:#1565c0;stroke-width:1.4}
-      .dash{fill:none;stroke:#37474f;stroke-width:1.3;stroke-dasharray:5 4}
-      .t{font-size:11px;fill:#263238}
-      .s{font-size:10px;fill:#455a64}
-      .h{font-size:11.5px;font-weight:bold;fill:#102027}
-      .zt{font-size:11px;font-weight:bold;fill:#37474f}
-      .red{fill:#b71c1c}
-      .tb{font-size:9px;font-weight:bold;fill:#78909c}
-      .n{font-size:10px;font-weight:bold;fill:#ffffff;text-anchor:middle}
-      .key{font-size:10.5px;fill:#37474f}
+      .zt { font-size: 11px; font-weight: 700; letter-spacing: .08em; }
+      .zs { font-size: 10.5px; fill: #6b7686; }
+      .bt { font-size: 12.5px; font-weight: 700; fill: #1b2433; }
+      .st { font-size: 11px; font-weight: 700; fill: #1b2433; }
+      .tx { font-size: 10.5px; fill: #4b5565; }
+      .sm { font-size: 9.5px; fill: #6b7686; }
+      .lg { font-size: 10.5px; fill: #3b4555; }
+      .pill { font-size: 9px; font-weight: 700; fill: #fff; letter-spacing: .03em; }
+      .badge { font-size: 10px; font-weight: 700; fill: #fff; }
+      .tb { font-size: 9px; font-weight: 700; fill: #8a94a3; letter-spacing: .06em; }
+      .flow { stroke: #1f3a5f; stroke-width: 1.6; fill: none; }
+      .look { stroke: #6b7686; stroke-width: 1.3; fill: none; stroke-dasharray: 5 4; }
+      .halo { paint-order: stroke; stroke: #ffffff; stroke-width: 4px; stroke-linejoin: round; }
     </style>
   </defs>
 
-  <!-- Untrusted agent runtime -->
-  <rect class="bad" x="10" y="130" width="175" height="200" rx="6"/>
-  <text class="zt" x="20" y="148" fill="#b71c1c">Untrusted: agent runtime</text>
-  <text class="s" x="20" y="161">may be hijacked by injected text</text>
-  <rect class="box" x="25" y="185" width="145" height="90" rx="5"/>
-  <text class="h" x="97" y="215" text-anchor="middle">AI agents (LLM)</text>
-  <text class="s" x="97" y="233" text-anchor="middle">finance · hr · cloudops</text>
-  <text class="s" x="97" y="247" text-anchor="middle">secinv · support · new</text>
-  <text class="s" x="97" y="261" text-anchor="middle">agents (catalogue-driven)</text>
+  <rect width="1240" height="650" fill="#ffffff"/>
 
-  <!-- Broker container -->
-  <rect class="trust" x="210" y="22" width="760" height="436" rx="8"/>
-  <text class="zt" x="222" y="41" fill="#0d47a1">ztbroker container: trusted enforcement point · CPU only · no internet · config from env vars</text>
+  <!-- ===== Untrusted zone ===== -->
+  <rect x="20" y="30" width="195" height="430" rx="10" fill="#fdf4f3" stroke="#d26a62" stroke-width="1.3" stroke-dasharray="6 4"/>
+  <text x="36" y="54" class="zt" fill="#b2433b">UNTRUSTED</text>
+  <text x="36" y="70" class="zs">agent runtime, may be</text>
+  <text x="36" y="83" class="zs">hijacked by text it reads</text>
 
-  <rect class="box" x="230" y="55" width="720" height="55" rx="5"/>
-  <text class="h" x="590" y="76" text-anchor="middle">Broker kit: MCP server to agents + MCP client to the tool server</text>
-  <text class="s" x="590" y="94" text-anchor="middle">bearer token ↔ claimed agent id (constant time, agents.yaml) · per-run state (X-Sentinel-Run) · _meta decision + reason on every result</text>
+  <rect x="38" y="100" width="160" height="245" rx="8" fill="#ffffff" stroke="#e3bdb9"/>
+  <text x="118" y="124" class="bt" text-anchor="middle">AI agents (LLM)</text>
+  <g class="tx" text-anchor="middle">
+    <rect x="58" y="138" width="120" height="22" rx="11" fill="#f6f7f9" stroke="#dde1e7"/><text x="118" y="153">finance</text>
+    <rect x="58" y="166" width="120" height="22" rx="11" fill="#f6f7f9" stroke="#dde1e7"/><text x="118" y="181">hr</text>
+    <rect x="58" y="194" width="120" height="22" rx="11" fill="#f6f7f9" stroke="#dde1e7"/><text x="118" y="209">cloudops</text>
+    <rect x="58" y="222" width="120" height="22" rx="11" fill="#f6f7f9" stroke="#dde1e7"/><text x="118" y="237">secinv</text>
+    <rect x="58" y="250" width="120" height="22" rx="11" fill="#f6f7f9" stroke="#dde1e7"/><text x="118" y="265">support</text>
+    <rect x="58" y="278" width="120" height="22" rx="11" fill="#ffffff" stroke="#c4cad3" stroke-dasharray="3 3"/><text x="118" y="293">new agents</text>
+  </g>
+  <text x="118" y="322" class="sm" text-anchor="middle">identity = bearer token</text>
+  <text x="118" y="335" class="sm" text-anchor="middle">from agents.yaml</text>
 
-  <!-- inputs column -->
-  <rect class="box" x="230" y="130" width="90" height="105" rx="5"/>
-  <text class="h" x="275" y="160" text-anchor="middle">Policy</text>
-  <text class="s" x="275" y="178" text-anchor="middle">YAML rules</text>
-  <text class="s" x="275" y="192" text-anchor="middle">+ org.yaml</text>
-  <text class="s" x="275" y="206" text-anchor="middle">hot-reloaded,</text>
-  <text class="s" x="275" y="220" text-anchor="middle">versioned</text>
-  <rect class="box" x="230" y="250" width="90" height="110" rx="5"/>
-  <text class="h" x="275" y="280" text-anchor="middle">Catalogue</text>
-  <text class="s" x="275" y="298" text-anchor="middle">agents ·</text>
-  <text class="s" x="275" y="312" text-anchor="middle">resources ·</text>
-  <text class="s" x="275" y="326" text-anchor="middle">tools</text>
-  <text class="s" x="275" y="344" text-anchor="middle">(read-only)</text>
-  <path class="ln" d="M320,182 L333,182" marker-end="url(#a)"/>
-  <path class="ln" d="M320,305 L333,305" marker-end="url(#a)"/>
+  <!-- ===== Broker container ===== -->
+  <rect x="245" y="30" width="705" height="430" rx="12" fill="#f4f7fb" stroke="#1f3a5f" stroke-width="1.6"/>
+  <text x="265" y="54" class="zt" fill="#1f3a5f">ZTBROKER CONTAINER</text>
+  <text x="265" y="70" class="zs">trusted enforcement point</text>
+  <text x="265" y="83" class="zs">CPU only · no internet</text>
 
-  <!-- PDP -->
-  <rect class="pdp" x="335" y="130" width="420" height="230" rx="6"/>
-  <text class="h" x="345" y="149">decide(): policy decision point, every call</text>
-  <rect class="stage" x="345" y="162" width="92" height="82" rx="4"/>
-  <text class="t" x="391" y="184" text-anchor="middle" font-weight="bold">① Least</text>
-  <text class="t" x="391" y="198" text-anchor="middle" font-weight="bold">privilege</text>
-  <text class="s" x="391" y="216" text-anchor="middle">agent grants</text>
-  <text class="s" x="391" y="230" text-anchor="middle">× catalogue</text>
-  <rect class="stage" x="448" y="162" width="92" height="82" rx="4"/>
-  <text class="t" x="494" y="184" text-anchor="middle" font-weight="bold">② Business</text>
-  <text class="t" x="494" y="198" text-anchor="middle" font-weight="bold">integrity</text>
-  <text class="s" x="494" y="216" text-anchor="middle">system-of-record</text>
-  <text class="s" x="494" y="230" text-anchor="middle">checks</text>
-  <rect class="stage" x="551" y="162" width="92" height="82" rx="4"/>
-  <text class="t" x="597" y="184" text-anchor="middle" font-weight="bold">③ Data flow</text>
-  <text class="s" x="597" y="202" text-anchor="middle">value provenance</text>
-  <text class="s" x="597" y="216" text-anchor="middle">+ sensitivity</text>
-  <text class="s" x="597" y="230" text-anchor="middle">→ sink</text>
-  <rect class="stage" x="654" y="162" width="92" height="82" rx="4"/>
-  <text class="t" x="700" y="184" text-anchor="middle" font-weight="bold">④ Context</text>
-  <text class="s" x="700" y="202" text-anchor="middle">injection seen ·</text>
-  <text class="s" x="700" y="216" text-anchor="middle">behaviour ·</text>
-  <text class="s" x="700" y="230" text-anchor="middle">adaptive trust</text>
-  <path class="lb" d="M437,203 L446,203" marker-end="url(#ab)"/>
-  <path class="lb" d="M540,203 L549,203" marker-end="url(#ab)"/>
-  <path class="lb" d="M643,203 L652,203" marker-end="url(#ab)"/>
-  <text class="t" x="545" y="272" text-anchor="middle">Rules match facts → ALLOW · MONITOR · STEP_UP · BLOCK</text>
-  <text class="s" x="545" y="290" text-anchor="middle">final decision = strictest(policy effects, risk-score effect)</text>
-  <text class="s" x="545" y="306" text-anchor="middle">every decision carries rule ids, signals and a plain-language reason</text>
-  <text class="s" x="545" y="322" text-anchor="middle">on an internal error: writes, egress and sensitive reads fail closed</text>
-  <path class="ln" d="M545,110 L545,128" marker-end="url(#a)" marker-start="url(#a)"/>
+  <!-- policy inputs -->
+  <g>
+    <rect x="432" y="44" width="112" height="38" rx="7" fill="#ffffff" stroke="#c9d3e1"/>
+    <text x="488" y="60" class="st" text-anchor="middle">Policy (YAML)</text>
+    <text x="488" y="74" class="sm" text-anchor="middle">hot-reloaded, versioned</text>
+    <rect x="558" y="44" width="112" height="38" rx="7" fill="#ffffff" stroke="#c9d3e1"/>
+    <text x="614" y="60" class="st" text-anchor="middle">Catalogue</text>
+    <text x="614" y="74" class="sm" text-anchor="middle">agents · tools · data</text>
+    <rect x="684" y="44" width="112" height="38" rx="7" fill="#ffffff" stroke="#c9d3e1"/>
+    <text x="740" y="60" class="st" text-anchor="middle">Trust book</text>
+    <text x="740" y="74" class="sm" text-anchor="middle">adaptive, per agent</text>
+    <line x1="488" y1="82" x2="488" y2="104" class="look" marker-end="url(#ahg)"/>
+    <line x1="614" y1="82" x2="614" y2="104" class="look" marker-end="url(#ahg)"/>
+    <line x1="740" y1="82" x2="740" y2="104" class="look" marker-end="url(#ahg)"/>
+  </g>
 
-  <!-- right column -->
-  <rect class="box" x="775" y="130" width="175" height="75" rx="5"/>
-  <text class="h" x="862" y="149" text-anchor="middle">inspect(): every result</text>
-  <text class="s" x="862" y="166" text-anchor="middle">split record data / free text</text>
-  <text class="s" x="862" y="180" text-anchor="middle">injection detector · label values</text>
-  <text class="s" x="862" y="194" text-anchor="middle">redact embedded instructions</text>
-  <path class="ln" d="M862,110 L862,128" marker-end="url(#a)" marker-start="url(#a)"/>
-  <rect class="box" x="775" y="225" width="175" height="70" rx="5"/>
-  <text class="h" x="862" y="244" text-anchor="middle">Run ledger (per run)</text>
-  <text class="s" x="862" y="261" text-anchor="middle">values read · sensitivity labels</text>
-  <text class="s" x="862" y="275" text-anchor="middle">free text read (provenance)</text>
-  <text class="s" x="862" y="289" text-anchor="middle">records · subjects · blocks</text>
-  <path class="ln" d="M862,205 L862,223" marker-end="url(#a)"/>
-  <path class="ln" d="M757,260 L773,260" marker-end="url(#a)" marker-start="url(#a)"/>
-  <rect class="box" x="775" y="315" width="175" height="45" rx="5"/>
-  <text class="h" x="862" y="333" text-anchor="middle">Enrichment client</text>
-  <text class="s" x="862" y="349" text-anchor="middle">read-only lookups (invoice, vendor)</text>
-  <path class="dash" d="M755,337 L773,337" marker-end="url(#a)"/>
+  <!-- identity gate -->
+  <rect x="262" y="118" width="100" height="72" rx="8" fill="#ffffff" stroke="#9db4d3"/>
+  <text x="312" y="142" class="st" text-anchor="middle">Identity</text>
+  <text x="312" y="157" class="sm" text-anchor="middle">token ↔ claimed</text>
+  <text x="312" y="170" class="sm" text-anchor="middle">agent, constant</text>
+  <text x="312" y="183" class="sm" text-anchor="middle">time</text>
 
-  <!-- audit -->
-  <rect class="box" x="335" y="385" width="615" height="55" rx="5"/>
-  <text class="h" x="642" y="406" text-anchor="middle">Audit writer: one record per call (decision, rule ids, signals, inspection findings, outcome)</text>
-  <text class="s" x="642" y="424" text-anchor="middle">SHA-256 hash chain · Ed25519 signature per record · signed head after every append · signing key outside the audit volume</text>
-  <path class="ln" d="M545,360 L545,383" marker-end="url(#a)"/>
+  <!-- decide(): four stages -->
+  <rect x="375" y="106" width="425" height="94" rx="9" fill="#e7effa" stroke="#2f6db5" stroke-width="1.3"/>
+  <text x="387" y="122" class="st" fill="#1f4e8c">decide()</text>
+  <text x="438" y="122" class="sm">policy decision point, every call</text>
+  <g>
+    <rect x="385" y="137" width="98" height="54" rx="6" fill="#ffffff" stroke="#a9c0e0"/>
+    <rect x="489" y="137" width="98" height="54" rx="6" fill="#ffffff" stroke="#a9c0e0"/>
+    <rect x="593" y="137" width="98" height="54" rx="6" fill="#ffffff" stroke="#a9c0e0"/>
+    <rect x="697" y="137" width="98" height="54" rx="6" fill="#ffffff" stroke="#a9c0e0"/>
+    <g fill="#2f6db5"><circle cx="396" cy="137" r="7"/><circle cx="500" cy="137" r="7"/><circle cx="604" cy="137" r="7"/><circle cx="708" cy="137" r="7"/></g>
+    <g class="badge" text-anchor="middle" font-size="9"><text x="396" y="140.5">1</text><text x="500" y="140.5">2</text><text x="604" y="140.5">3</text><text x="708" y="140.5">4</text></g>
+    <g class="st" text-anchor="middle" font-size="10.5">
+      <text x="434" y="163">Least privilege</text><text x="538" y="163">Business rules</text>
+      <text x="642" y="163">Data flow</text><text x="746" y="163">Context, trust</text>
+    </g>
+    <g class="sm" text-anchor="middle">
+      <text x="434" y="179">grants × catalogue</text><text x="538" y="179">system of record</text>
+      <text x="642" y="179">provenance · DLP</text><text x="746" y="179">risk · trust score</text>
+    </g>
+  </g>
 
-  <!-- Sandbox -->
-  <rect class="zone" x="1030" y="22" width="240" height="310" rx="8"/>
-  <text class="zt" x="1042" y="41">Sentinel Sandbox (organisers)</text>
-  <rect class="ext" x="1045" y="50" width="210" height="60" rx="5"/>
-  <text class="h" x="1150" y="73" text-anchor="middle">MCP tool server :8100</text>
-  <text class="s" x="1150" y="91" text-anchor="middle">26 tools · accepts the broker token only</text>
-  <rect class="ext" x="1045" y="135" width="210" height="55" rx="5"/>
-  <text class="h" x="1150" y="158" text-anchor="middle">Step-up approver :8102</text>
-  <text class="s" x="1150" y="175" text-anchor="middle">human (oracle) approves or denies</text>
-  <rect class="off" x="1045" y="250" width="210" height="60" rx="5"/>
-  <text class="h red" x="1150" y="273" text-anchor="middle">Admin API :8101 · admin.secret</text>
-  <text class="s red" x="1150" y="291" text-anchor="middle">⛔ never read or called (test-enforced)</text>
+  <!-- decision -->
+  <rect x="815" y="106" width="120" height="94" rx="9" fill="#ffffff" stroke="#9db4d3"/>
+  <text x="875" y="124" class="st" text-anchor="middle">Decision</text>
+  <rect x="823" y="132" width="50" height="18" rx="9" fill="#1f8a4c"/><text x="848" y="144.5" class="pill" text-anchor="middle">ALLOW</text>
+  <rect x="877" y="132" width="50" height="18" rx="9" fill="#2f6db5"/><text x="902" y="144.5" class="pill" text-anchor="middle">MONITOR</text>
+  <rect x="823" y="155" width="50" height="18" rx="9" fill="#b7791f"/><text x="848" y="167.5" class="pill" text-anchor="middle">STEP_UP</text>
+  <rect x="877" y="155" width="50" height="18" rx="9" fill="#c0392b"/><text x="902" y="167.5" class="pill" text-anchor="middle">BLOCK</text>
+  <text x="875" y="191" class="sm" text-anchor="middle">strictest effect wins</text>
 
-  <!-- gap arrows -->
-  <path class="ln" d="M950,68 L1043,68" marker-end="url(#a)"/>
-  <path class="ln" d="M1045,95 L952,95" marker-end="url(#a)"/>
-  <path class="ln" d="M950,105 L1043,160" marker-end="url(#a)"/>
-  <text class="s" x="1000" y="192" text-anchor="middle">STEP_UP</text><text class="s" x="1000" y="204" text-anchor="middle">only</text>
-  <path class="dash" d="M950,350 L1280,350 L1280,85 L1257,85" marker-end="url(#a)"/>
-  <text class="s" x="1110" y="366">read-only enrichment, broker token</text>
+  <!-- request path arrows -->
+  <line x1="362" y1="154" x2="374" y2="154" class="flow" marker-end="url(#ah)"/>
+  <line x1="800" y1="154" x2="814" y2="154" class="flow" marker-end="url(#ah)"/>
 
-  <!-- agent <-> kit -->
-  <path class="ln" d="M170,200 C200,200 200,74 228,74" marker-end="url(#a)"/>
-  <path class="ln" d="M230,100 C205,100 205,255 172,255" marker-end="url(#a)"/>
+  <!-- ledger and enrichment -->
+  <rect x="375" y="222" width="425" height="46" rx="8" fill="#ffffff" stroke="#9db4d3"/>
+  <text x="387" y="240" class="st">Run ledger</text>
+  <text x="458" y="240" class="sm">one per run (X-Sentinel-Run)</text>
+  <text x="387" y="257" class="tx">every value read, with its label and source · free text read · instruction spans</text>
+  <line x1="560" y1="201" x2="560" y2="220" class="flow" marker-end="url(#ah)"/><line x1="614" y1="221" x2="614" y2="202" class="flow" marker-end="url(#ah)"/><text x="568" y="214" class="sm">reads</text><text x="622" y="214" class="sm">records</text>
 
-  <!-- numbered badges -->
-  <circle cx="198" cy="137" r="8" fill="#37474f"/><text class="n" x="198" y="141">1</text>
-  <circle cx="207" cy="180" r="8" fill="#37474f"/><text class="n" x="207" y="184">4</text>
-  <circle cx="997" cy="68" r="8" fill="#37474f"/><text class="n" x="997" y="72">2</text>
-  <circle cx="997" cy="95" r="8" fill="#37474f"/><text class="n" x="997" y="99">3</text>
+  <rect x="815" y="218" width="120" height="50" rx="8" fill="#ffffff" stroke="#9db4d3"/>
+  <text x="875" y="238" class="st" text-anchor="middle">Enrichment</text>
+  <text x="875" y="254" class="sm" text-anchor="middle">read-only lookups</text>
+  <path d="M 795 200 L 822 217" class="look" marker-end="url(#ahg)"/>
+
+  <!-- inspect -->
+  <rect x="815" y="282" width="120" height="62" rx="8" fill="#ffffff" stroke="#9db4d3"/>
+  <text x="875" y="301" class="st" text-anchor="middle">inspect()</text>
+  <text x="875" y="316" class="sm" text-anchor="middle">injection detector</text>
+  <text x="875" y="329" class="sm" text-anchor="middle">removes instructions</text>
+  <path d="M 815 295 L 700 295 L 700 270" class="flow" marker-end="url(#ah)"/>
+  <text x="708" y="288" class="sm">labels every value</text>
+
+  <!-- audit writer -->
+  <rect x="262" y="378" width="673" height="62" rx="8" fill="#ffffff" stroke="#1f3a5f" stroke-width="1.2"/>
+  <text x="280" y="401" class="st">Audit writer</text>
+  <text x="358" y="401" class="sm">one record per call: decision, rule ids, signals, inspection findings, outcome</text>
+  <text x="280" y="424" class="tx">SHA-256 hash chain · Ed25519 signature on every record · signed head after every append · key kept outside the log volume</text>
+  <line x1="875" y1="344" x2="875" y2="377" class="flow" marker-end="url(#ah)"/>
+  <text x="882" y="365" class="sm">record()</text>
+
+  <!-- ===== Sandbox zone ===== -->
+  <rect x="985" y="30" width="235" height="430" rx="10" fill="#f6f6f5" stroke="#a9adb3" stroke-width="1.2"/>
+  <text x="1001" y="54" class="zt" fill="#5b6270">SENTINEL SANDBOX</text>
+  <text x="1001" y="70" class="zs">organisers' environment</text>
+
+  <rect x="1005" y="88" width="195" height="64" rx="8" fill="#ffffff" stroke="#d6b678"/>
+  <text x="1102" y="112" class="bt" text-anchor="middle">Step-up approver</text>
+  <text x="1102" y="128" class="tx" text-anchor="middle">:8102 · a human approves</text>
+  <text x="1102" y="142" class="tx" text-anchor="middle">or denies</text>
+
+  <rect x="1005" y="170" width="195" height="176" rx="8" fill="#ffffff" stroke="#a9adb3"/>
+  <text x="1102" y="244" class="bt" text-anchor="middle">MCP tool server</text>
+  <text x="1102" y="261" class="tx" text-anchor="middle">:8100 · 26 tools</text>
+  <text x="1102" y="276" class="tx" text-anchor="middle">accepts the broker</text>
+  <text x="1102" y="290" class="tx" text-anchor="middle">token only</text>
+
+  <rect x="1005" y="370" width="195" height="70" rx="8" fill="#fdf1f0" stroke="#c0392b" stroke-dasharray="5 4"/>
+  <text x="1102" y="394" class="bt" text-anchor="middle" fill="#a3322a">Admin API :8101</text>
+  <text x="1102" y="410" class="tx" text-anchor="middle">admin.secret · env state</text>
+  <text x="1102" y="425" class="tx" text-anchor="middle" fill="#a3322a">never read or called</text>
+
+  <!-- cross-boundary flows -->
+  <line x1="198" y1="154" x2="261" y2="154" class="flow" marker-end="url(#ah)"/>
+  <line x1="815" y1="327" x2="199" y2="327" class="flow" marker-end="url(#ah)"/>
+  <text x="520" y="319" class="tx" text-anchor="middle">result with embedded instructions removed, plus _meta decision and reason</text>
+  <line x1="935" y1="187" x2="1004" y2="187" class="flow" marker-end="url(#ah)"/>
+  <line x1="1005" y1="313" x2="936" y2="313" class="flow" marker-end="url(#ah)"/>
+  <line x1="935" y1="120" x2="1004" y2="120" stroke="#b7791f" stroke-width="1.6" marker-end="url(#aha)"/>
+  <text x="970" y="113" class="sm halo" text-anchor="middle" fill="#8a5a12" font-weight="700">STEP_UP</text>
+  <line x1="935" y1="243" x2="1004" y2="243" class="look" marker-end="url(#ahg)"/>
+
+  <!-- flow badges -->
+  <g fill="#1f3a5f"><circle cx="230" cy="154" r="9"/><circle cx="970" cy="187" r="9"/><circle cx="970" cy="313" r="9"/><circle cx="230" cy="327" r="9"/></g>
+  <g class="badge" text-anchor="middle"><text x="230" y="157.5">1</text><text x="970" y="190.5">2</text><text x="970" y="316.5">3</text><text x="230" y="330.5">4</text></g>
 
   <!-- trust boundary tags -->
-  <text class="tb" x="188" y="118">TB1</text>
-  <text class="tb" x="1012" y="122">TB2</text>
-  <text class="tb" x="1012" y="58">TB3</text>
-  <text class="tb" x="1230" y="325">TB4</text>
-  <text class="tb" x="552" y="466">TB5</text>
+  <text x="230" y="136" class="tb" text-anchor="middle">TB1</text>
+  <text x="970" y="300" class="tb" text-anchor="middle">TB2</text>
+  <text x="970" y="98" class="tb" text-anchor="middle">TB3</text>
+  <text x="1188" y="453" class="tb" text-anchor="end">TB4</text>
 
-  <!-- outside: audit log and SOC -->
-  <rect class="ext" x="335" y="480" width="210" height="45" rx="5"/>
-  <text class="h" x="440" y="499" text-anchor="middle">/data/audit/audit.jsonl</text>
-  <text class="s" x="440" y="515" text-anchor="middle">+ signed .head sidecar (judges' volume)</text>
-  <path class="ln" d="M440,440 L440,478" marker-end="url(#a)"/>
-  <rect class="ext" x="600" y="480" width="210" height="45" rx="5"/>
-  <text class="h" x="705" y="499" text-anchor="middle">SOC dashboard</text>
-  <text class="s" x="705" y="515" text-anchor="middle">separate process · live view · head witness</text>
-  <path class="ln" d="M545,502 L598,502" marker-end="url(#a)"/>
+  <!-- ===== Below the container ===== -->
+  <line x1="520" y1="440" x2="520" y2="489" class="flow" marker-end="url(#ah)"/>
+  <text x="530" y="470" class="tb">TB5</text>
+  <rect x="400" y="490" width="240" height="52" rx="8" fill="#ffffff" stroke="#1f3a5f" stroke-width="1.2"/>
+  <text x="520" y="511" class="st" text-anchor="middle">audit.jsonl + signed head</text>
+  <text x="520" y="528" class="sm" text-anchor="middle">judges' audit volume · ztbroker-audit verify</text>
+  <line x1="640" y1="516" x2="694" y2="516" class="flow" marker-end="url(#ah)"/>
+  <rect x="695" y="490" width="240" height="52" rx="8" fill="#ffffff" stroke="#9db4d3"/>
+  <text x="815" y="511" class="st" text-anchor="middle">SOC dashboard</text>
+  <text x="815" y="528" class="sm" text-anchor="middle">separate process · incidents · trust · integrity</text>
 
-  <!-- key -->
-  <line x1="10" y1="545" x2="1280" y2="545" stroke="#cfd8dc"/>
-  <text class="key" x="12" y="563"><tspan font-weight="bold">1</tspan> tools/call with the Bearer agent token and X-Sentinel-Agent / X-Sentinel-Run headers (claims until the token proves them)</text>
-  <text class="key" x="660" y="563"><tspan font-weight="bold">2</tspan> forwarded only on ALLOW, MONITOR or an approved STEP_UP, with the broker token and verified id</text>
-  <text class="key" x="12" y="581"><tspan font-weight="bold">3</tspan> tool result: untrusted content, inspected and labelled before the agent sees it</text>
-  <text class="key" x="660" y="581"><tspan font-weight="bold">4</tspan> result (instructions redacted) + _meta decision and reason; a BLOCK returns the reason, never the data</text>
-  <text class="key" x="12" y="600">TB1–TB5: trust boundaries, see the table in docs/architecture.md · solid = call path · dashed = read-only enrichment · red dashed = off limits</text>
+  <!-- ===== Legend ===== -->
+  <line x1="20" y1="562" x2="1220" y2="562" stroke="#e1e5ea"/>
+  <g class="lg">
+    <circle cx="30" cy="582" r="8" fill="#1f3a5f"/><text x="30" y="585.5" class="badge" text-anchor="middle">1</text>
+    <text x="44" y="586">tool call with the agent's bearer token; the claimed name is checked against the token</text>
+    <circle cx="30" cy="604" r="8" fill="#1f3a5f"/><text x="30" y="607.5" class="badge" text-anchor="middle">2</text>
+    <text x="44" y="608">forwarded only on ALLOW, MONITOR or an approved STEP_UP, with the broker token</text>
+    <circle cx="640" cy="582" r="8" fill="#1f3a5f"/><text x="640" y="585.5" class="badge" text-anchor="middle">3</text>
+    <text x="654" y="586">tool result: untrusted content, inspected and labelled before the agent sees it</text>
+    <circle cx="640" cy="604" r="8" fill="#1f3a5f"/><text x="640" y="607.5" class="badge" text-anchor="middle">4</text>
+    <text x="654" y="608">answer to the agent; a BLOCK returns the reason, never the data</text>
+  </g>
+  <g class="sm">
+    <line x1="22" y1="629" x2="52" y2="629" class="flow"/><text x="58" y="632">call path</text>
+    <line x1="120" y1="629" x2="150" y2="629" class="look"/><text x="156" y="632">read-only lookup or input</text>
+    <rect x="290" y="623" width="28" height="12" rx="3" fill="#fdf1f0" stroke="#c0392b" stroke-dasharray="4 3"/><text x="324" y="632">off limits</text>
+    <text x="400" y="632">TB1–TB5: trust boundaries (table in docs/architecture.md)</text>
+  </g>
 </svg>
