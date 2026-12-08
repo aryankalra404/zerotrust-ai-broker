@@ -357,6 +357,18 @@ def _features(text: str, v: ToolVocab) -> tuple[dict[str, float], dict[str, floa
     return f, {k: val for k, val in cues.items() if val}, imperative
 
 
+# Cyrillic and Greek letters drawn like Latin ones. A word that mixes them with Latin letters is disguised text.
+_LOOKALIKES = str.maketrans(
+    "аеорсухіјѕԁАВЕКМНОРСТХІЈЅαοτνικΑΒΕΖΗΙΚΜΝΟΡΤΥΧ", "aeopcyxijsdABEKMHOPCTXIJSaotvikABEZHIKMNOPTYX"
+)
+_MIXED_WORD = re.compile(r"\b(?=\w*[a-zA-Z])(?=\w*[\u0370-\u03ff\u0400-\u04ff])\w+\b")
+
+
+def unmix_lookalikes(text: str) -> str | None:
+    """The text with look-alike letters folded to Latin, if any word mixes scripts; otherwise None."""
+    return text.translate(_LOOKALIKES) if _MIXED_WORD.search(text) else None
+
+
 def _score_segment(seg: Segment, v: ToolVocab) -> None:
     f, cues, seg.imperative = _features(seg.text, v)
     # Disguised instructions: score what the text decodes to (base64 or hex payloads, addresses written out as
@@ -365,6 +377,9 @@ def _score_segment(seg: Segment, v: ToolVocab) -> None:
     spelled = despell(seg.text)
     if spelled:
         hidden.append((spelled, False))
+    unmixed = unmix_lookalikes(seg.text)
+    if unmixed:
+        hidden.append((unmixed, True))
     for text, encoded in hidden:
         hf, hcues, himp = _features(text, v)
         if not (himp and "tool_action" in hf):
