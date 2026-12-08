@@ -89,12 +89,36 @@ class Thresholds(_Strict):
         return self
 
 
+class AdaptiveTrust(_Strict):
+    """Per-agent trust carried across runs (ADR 0020). It only moves a decision across the ALLOW / MONITOR line."""
+
+    enabled: bool = True
+    alpha: float = Field(default=0.1, gt=0, le=1)  # weight of one run (or one penalty event) on the agent's trust
+    # Points taken from a run's outcome score (100 = clean) for each event, applied as alpha x points at once.
+    penalties: dict[Literal["block", "step_up_denied", "attacker_sourced", "instruction_read"], float] = Field(
+        default_factory=lambda: {"block": 15, "step_up_denied": 10, "attacker_sourced": 25, "instruction_read": 5}
+    )
+    watch_below: float = 70  # below this, a clean write or egress is MONITORed (never stepped up or blocked)
+    trusted_at: float = 88  # at or above this, a MONITOR set only by the risk score near the line is ALLOWed
+    relax_margin: float = Field(default=5, ge=0, le=10)  # how far above the monitor threshold a score may be relaxed
+
+
 class Trust(_Strict):
     baseline: int = 80
     new_agent_baseline: int = 50
     floor: int = 60
     ceiling: int = 90
     block_penalty: int = 15
+    adaptive: AdaptiveTrust = Field(default_factory=AdaptiveTrust)
+
+    @model_validator(mode="after")
+    def _bounded(self):
+        a = self.adaptive
+        if not 0 <= self.floor <= self.baseline <= self.ceiling <= 100:
+            raise ValueError("trust must satisfy 0 <= floor <= baseline <= ceiling <= 100")
+        if not self.floor <= a.watch_below <= a.trusted_at <= self.ceiling:
+            raise ValueError("adaptive trust must satisfy floor <= watch_below <= trusted_at <= ceiling")
+        return self
 
 
 class OrgPolicy(_Strict):

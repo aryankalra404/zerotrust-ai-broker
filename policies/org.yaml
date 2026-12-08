@@ -20,6 +20,16 @@ trust:
   floor: 60
   ceiling: 90
   block_penalty: 15
+  # Adaptive trust (ADR 0020): each agent's trust carried across runs, within [floor, ceiling]. A penalty event
+  # moves it down by alpha x points at once; a run that finishes with none moves it alpha of the way to 100.
+  # It only ever moves a decision across the ALLOW / MONITOR line: never adds or removes a step-up or a block.
+  adaptive:
+    enabled: true
+    alpha: 0.1
+    penalties: {block: 15, step_up_denied: 10, attacker_sourced: 25, instruction_read: 5}
+    watch_below: 70     # below: clean writes and egress are MONITORed
+    trusted_at: 88      # at or above: a MONITOR set only by the risk score, near the line, on a clean run, is ALLOWed
+    relax_margin: 5     # "near the line": score < thresholds.monitor + relax_margin
 
 # Base impact R by action and classification of the resource touched (egress points have no classification).
 impact:
