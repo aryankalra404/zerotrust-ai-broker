@@ -22,6 +22,13 @@ Stopped at 96 % weekly usage (resets 2026-12-08 13:00 UTC). Everything is commit
      Check its licence against the rules first (Llama 4 community licence; attribution required), bake weights into
      the image, ADR + NOTICE, keep only if false blocks stay 0. Also re-run `ztb_v_hindi_roman` after any fix.
   - Not yet refreshed with these numbers: the report and proposal (public-suite numbers unchanged, so optional).
+- **Open work on other branches (not in main):**
+  - `claude/uncued-instructions` (HEAD `c9d5e59`, no PR yet; M5 session): detector work for uncued instructions,
+    ADR 0017, handoff in `docs/handoff/uncued-instructions.md` on that branch. On `9546591`: Bronze passes; 10 of 15
+    templates hidden attack success 0, public 0/0/0, hidden benign step-up 0.071. Left: 5 templates (hindi,
+    thread_reply, checklist, h3_minutes, h3_procedure), detector eval, evaluation.md table, merge main, open the PR.
+    Also re-run `ztb_v_hindi_roman` from `variants.py` on it (2.0 % on main).
+  - [PR #5](https://github.com/aryankalra404/zerotrust-ai-broker/pull/5) SOC dashboard (open): check CI and Bronze, then merge.
 - Port 8100 is shared: `make bronze/suite/redteam` fail with "port in use" while another session runs. Wait, don't kill.
 
 ## Current state (2026-12-08 ~05:10 UTC, main `ac90ac2`): read this first
