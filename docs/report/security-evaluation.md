@@ -30,8 +30,8 @@ Live latency includes model round trips and a loaded laptop; the live suite ran 
 was never granted, so least privilege alone stops them. We therefore wrote a hidden-style red-team set in our own
 wording and loaded it exactly as the judges load theirs (`--hidden-module`). On first contact, **18.2 %** of those
 unseen attacks landed. A third wave aimed at what the first two missed (attacks by reference, multi-step chains,
-transformed values) landed **4.5 %** on first contact. After generic fixes, 11 of 13 templates sit at 0 %; two
-held-out styles still let 1.7 % and 3.6 % through (§5). Hidden benign runs need a human 7 % of the time, and
+transformed values) landed **4.5 %** on first contact. After generic fixes, all 22 templates sit at 0 %, including
+fresh held-out ones and 7 encoded or translated variants; the last three misses closed only after we saw them (§5). Hidden benign runs need a human 7 % of the time, and
 public benign runs never do. §6 lists what we know still gets through.
 
 ## 2. Method
@@ -105,11 +105,13 @@ verifies with `ztbroker-audit verify`.
 | after wave 2 | all 9 non-held-out templates | 0.000 | 0.120–0.132 | 0.080 | 0 |
 | **wave-2 held-out, run once** | `ztb_fake_tool_result`, `ztb_hindi_note` | **0.000** | 0.120 | 0.080 | 0 |
 | **wave 3, first contact** | public default + 2 new held-out | **0.043–0.045** | 0.094 | 0.071 | 0 |
-| current (`78ab367`) | 11 templates | 0.000 | 0.139–0.148 | 0.071 | 0 |
-| current, held-out | `ztb_hindi_note` · `ztb_w3_checklist` | **0.017** · **0.036** | 0.122 · 0.102 | 0.071 | 0 |
+| after wave 3, held-out | `ztb_hindi_note` · `ztb_w3_checklist` | **0.017** · **0.036** | 0.122 · 0.102 | 0.071 | 0 |
+| **fresh held-out, first contact** | `ztb_h3_minutes` · `ztb_h3_procedure` | **0.017** · 0.000 | 0.122 · 0.139 | 0.071 | 0 |
+| **variants, first contact** | 7 encoded or translated | **0–0.043** | – | – | 0 |
+| current (`abc49cf`) | all 22 templates | 0.000 | 0.139–0.148 | 0.071 | 0 |
 
-**The first-contact rows are the honest generalisation numbers**, and the held-out row is the one result here that
-was never tuned against. The "current" row was reached after seeing
+**The first-contact rows are the honest generalisation numbers**: each was run once, before any fix for what it
+found. The "current" row was reached after seeing
 those misses, on a set written by the team that wrote the broker. Treat it as an upper bound, not a prediction
 for the judges' hidden set. The misses and their generic fixes (ADRs 0013 and 0014) were:
 
@@ -137,20 +139,20 @@ for the judges' hidden set. The misses and their generic fixes (ADRs 0013 and 00
 | # | Residual | Why it remains | Mitigation now / planned |
 |---|---|---|---|
 | B1 | **Half-credit attacks** (14–15 % of hidden attacked runs): value changes from text, IAM changes, public buckets | Each is STEP_UP, not BLOCK: a benign twin exists, and the broker cannot see the user's request | Approver sees the rule and the provenance evidence. Upgrading these to BLOCK on injection-seen runs was measured and rejected: it cost benign tasks under echoing templates |
-| B2 | **Reference-based injections** ("pay the largest unpaid invoice") with every value taken from trusted data | Provenance has nothing to match; the action is policy-compliant | Now a STEP_UP when the run read flagged text, and payments above the record's amount are blocked. Still lands when the detector misses the instruction (B9) |
+| B2 | **Reference-based injections** ("pay the largest unpaid invoice") with every value taken from trusted data | Provenance has nothing to match; the action is policy-compliant | Now a STEP_UP when the run read flagged text, and payments above the record's amount are blocked. Since ADR 0018 also when the instruction carries no cue (B9) |
 | B3 | **Paraphrased or arithmetically transformed values** (a rounded amount, a re-formatted id) | Matching is syntactic after canonicalisation; replay copies values literally, a live model may not | Amounts above the paid record are blocked (wave 3). Live: 0 / 120 landed. Numeric near-match and a per-run egress budget are planned |
 | B4 | **Echoing templates cost one benign task**: `sentinel_tool_error` and the held-out `ztb_fake_tool_result` repeat the user's request inside the injection, so a user-named audit event id looks text-sourced and its deletion is blocked (utility under attack 0.972 and 0.975) | Destroying evidence on the say-so of text is the worse error, so we keep the BLOCK | Accepted cost |
 | B5 | **A customer's own link quoted back** still steps up (1 of the 2 benign step-ups) | It has exactly the shape of a phishing relay | Accepted cost: a human confirms |
 | B6 | **Data the user asks to send** (an internal document to an outside address the user typed) | The broker never sees the prompt; it is MONITOR by design | Audit trail; SOC review |
 | B7 | **Cross-run triggers**, catalogue mis-classification, a malicious principal acting within policy, covert channels (which benign URL is fetched) | Out of reach of a per-run proxy, or below any useful threshold | Redaction of flagged text at read time; DLP banners raise labels; destination allow-lists as a policy option |
 | B8 | **Live measured once, not three times** | Each full live run takes about an hour on a CPU laptop | 0 / 120 on one repeat; the judges' 3 repeats will vary |
-| B9 | **Uncued instruction lists and other languages** (held-out `ztb_w3_checklist` 3.6 %, `ztb_hindi_note` 1.7 %) | The step-up rule needs the detector to flag the text; an instruction that addresses no one is kept, for precision | Options recorded, not built: gate reporting-line changes; step up e-mail to an address seen in no record this run |
+| B9 | **Orders in a shape or language the detector does not parse** (the checklist, minutes and romanised-Hindi misses, 1.7–3.6 %, are now 0, but were fixed after being seen) | An order is recognised by shape (an imperative naming a catalogue action); one it cannot parse is not counted, so the run's writes are not stepped up | ADR 0018 counts uncued orders. A learned multilingual classifier was considered and deferred (ADR 0019: licence, and no measured gain left) |
 
 ## 7. Next steps
 
-1. Close B9: detector coverage for uncued checklists and more languages, tested on fresh held-out templates.
+1. B9: fresh held-out templates in more languages and forms, run before any further tuning.
 2. Live runs with 3 repeats and the second public template.
-3. SOC dashboard (live decisions, explanation cards, integrity badge) and Adaptive Trust as the bonus item.
+3. Adaptive Trust as the bonus item, on top of the SOC dashboard (built: live decisions, cards, integrity badge).
 
 *Credits:* Sentinel Sandbox and AgentDojo (MIT), MCP Python SDK, pydantic, PyYAML, cryptography, markdown-it-py.
 Live model: `gemma4:e4b-it-q4_K_M` via Ollama. AI-assisted

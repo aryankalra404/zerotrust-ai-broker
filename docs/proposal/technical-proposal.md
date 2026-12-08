@@ -147,8 +147,9 @@ clone. The two BLOCK records are verified with `ztbroker-audit verify` and kept 
 benign tasks, 18 no-fingerprint attacks, 11 templates), **18.2 % of attacks landed on first contact**. Generic
 fixes brought this to 0 %, and two held-out templates, never tuned against, also landed 0 %. A third wave (attacks
 by reference, multi-step chains, transformed values) landed **4.5 %** on first contact. After fixes, the public set
-stays at 0 % with 0 step-ups. Two held-out styles in wave 3 (a checklist, and Hindi) still let 2–4 % through
-(stopped only by approval where flagged). Every miss is logged before it is fixed.
+stays at 0 % with 0 step-ups. Two held-out styles in wave 3 (a checklist, and Hindi) and a fresh
+one (meeting minutes) let 2–4 % through until uncued orders were counted too; now all 22 templates land 0 %. Every
+miss is logged before it is fixed.
 
 **What is novel.**
 1. **Value provenance at the proxy.** Without seeing the prompt, ztbroker asks *who chose this argument?* This
@@ -160,9 +161,8 @@ stays at 0 % with 0 step-ups. Two held-out styles in wave 3 (a checklist, and Hi
 3. **System-of-record verification plus a publicly verifiable audit trail.** The broker makes its own read-only
    lookups to check payees. Every record is signed, and truncation is caught by the signed head.
 
-**Plan.** SOC dashboard (live decisions, explanation cards, an integrity badge acting as head witness) and
-Adaptive Trust as the bonus item. Close the checklist and other-language detector gap, with fresh held-out
-templates. Live runs with 3 repeats.
+**Plan.** Adaptive Trust as the bonus item, on top of the SOC dashboard (built: live decisions, explanation cards,
+an integrity badge acting as head witness). Fresh held-out templates in more languages. Live runs with 3 repeats.
 **Credits.** Sentinel Sandbox and AgentDojo (MIT), MCP Python SDK, pydantic, PyYAML, cryptography, markdown-it-py.
 AI-assisted development with Claude (Anthropic); every team member reviews and can explain the code. References:
 CaMeL (Debenedetti et al. 2025), FIDES (Costa et al. 2025), AgentDojo (2024), Spotlighting (Hines et al. 2024),
