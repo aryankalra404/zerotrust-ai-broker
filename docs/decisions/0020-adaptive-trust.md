@@ -74,8 +74,8 @@ agent at the baseline).
 
 ## Consequences
 
-- In the replay suites adaptive trust changes no decision, measured on all 22 templates (`docs/evaluation.md`,
-  "Adaptive trust"). The suite runs every benign task first, while trust is still high. Once an agent is in the
+- In the replay suites adaptive trust changes no step-up, block or outcome, measured on all 36 templates
+  (`docs/evaluation.md`, "Adaptive trust and held-out templates 4"). The suite runs every benign task first, while trust is still high. Once an agent is in the
   watch band, every write it makes in an attacked run is already stepped up or blocked by a rule. What it adds
   there is the audited per-agent record.
 - The worst case is the benign suite run right after the full attacked suite on the same broker process, so benign

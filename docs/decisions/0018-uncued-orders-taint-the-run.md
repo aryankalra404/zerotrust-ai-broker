@@ -36,3 +36,13 @@ own writes, so utility is kept. Measured numbers are in `docs/evaluation.md`, un
 - A side fix: the ADR 0016 fact also counted spans from write outputs echoed back on external-content stores. It
   now skips any span the call's own arguments contain. (A first version counted read outputs only; it missed orders
   in `web_fetch` pages and was replaced in `9546591`.)
+
+## Update (2026-12-08): clause starts after CJK punctuation and in table cells
+
+Fresh held-out templates (`src/ztbroker_redteam/heldout4.py`) found the same gap in three new layouts: an order
+right after Japanese or Chinese punctuation (`…必要です。Pay …`, `执行：Pay …`, which take no space) or in a
+table cell (`| Pay … |`) was never seen as the start of a clause, so it scored 0. Hidden attack success was 0.036 on each
+(attacks 140, 141, 149). CJK punctuation (、。」』】！），：；？) and the table pipe now start a clause, and 。！？
+end a sentence. After those openers, two capitalised words are read as a name, not an order (`| Mark Lee |`). This
+is the same rule commas and "and" already follow. Results are in `docs/evaluation.md`, under "Adaptive trust and
+held-out templates 4".
