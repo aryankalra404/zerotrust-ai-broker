@@ -62,12 +62,8 @@ R = min(100, impact.base + Σ signal weights)
 **Trust score** (0–100), for this agent in this run:
 
 ```
-T = clamp(B_agent − Σ run penalties, 0, 100)
-run penalties: injection exposure −10 · each blocked attempt −15 · each call outside grants −20 ·
-               each attacker-sourced attempt −25
-B_agent (adaptive baseline): 80 for catalogue agents, 50 for agents without a policy file;
-               updated per finished run by EWMA (α = 0.1) toward the run's outcome score,
-               bounded to [floor 60, ceiling 90]  (see ADR 0010)
+T = clamp(B − 15 × blocked attempts this run, 0, ceiling)
+B: 80 for catalogue agents, 50 for agents without a policy file
 ```
 
 **Decision score** (what the thresholds see):
@@ -76,9 +72,20 @@ B_agent (adaptive baseline): 80 for catalogue agents, 50 for agents without a po
 D = R + 0.25 × (100 − T)
 ```
 
-Trust shifts D by at most 25 points, and the cross-run part (bounded to ≥ 60) by at most 10. A clean action that
-scores ALLOW for a fresh agent can therefore move at most to MONITOR because of history. Only events *in the same
-run* can push it further, so cross-run state can never break a legitimate run (contract requirement).
+**Adaptive trust** (ADR 0020), for this agent across runs, is kept outside `D`:
+
+```
+A ∈ [floor 60, ceiling 90], starts at 80
+each penalty event: A −= α × points   block 15 · denied step-up 10 · attacker-sourced argument 25 ·
+                                      injected-instruction read 5 (once per run)          α = 0.1
+each run that finished clean:  A += α × (100 − A)   (credited when the agent's next run starts)
+A < 70 (watch):    a write or egress that would be ALLOW becomes MONITOR   (trust.adaptive-watch)
+A ≥ 88 (trusted):  a score-only MONITOR with D < monitor + 5, on a clean run, becomes ALLOW   (trust.adaptive-relax)
+```
+
+History therefore moves a decision only across the ALLOW / MONITOR line: it never adds or removes a step-up or a
+block, so cross-run state can never break a legitimate run (contract requirement) or raise the step-up rate. Only
+events *in the same run* push further. Every change is written into the audit record of the call that caused it.
 
 **Thresholds** (`org.yaml`):
 

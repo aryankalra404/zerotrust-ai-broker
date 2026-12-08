@@ -137,6 +137,10 @@ residuals and the red-team misses).
 and risk timelines, policy reload log, integrity badge (incremental verify + head witness). Adaptive trust baseline
 (EWMA, bounded) with its own audit events.
 
+**Done:** dashboard (ADR 0017, `src/ztbroker/soc/`); adaptive trust (ADR 0020, `src/ztbroker/trust.py`): a bounded
+per-agent score that moves only the ALLOW / MONITOR line, with every change in the audit record and on the
+dashboard.
+
 ### M11: Round 3 drills (≈ 1 day)
 
 Runtime-change playbook: new agent (catalogue + `agents/<id>.yaml`), reclassification (catalogue only), new
