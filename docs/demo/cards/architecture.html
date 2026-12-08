@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Architecture card</title>
+<link rel="stylesheet" href="card.css">
+<style>
+  .frame { flex-direction: row; gap: 70px; top: 90px; }
+  .side { width: 560px; display: flex; flex-direction: column; padding-top: 30px; }
+  h2 { font-size: 64px; color: var(--navy); letter-spacing: -1px; line-height: 1.08; margin-top: 22px; }
+  ol { list-style: none; margin-top: 44px; counter-reset: s; }
+  li { counter-increment: s; font-size: 32px; line-height: 1.3; color: var(--ink); margin: 0 0 22px 62px; position: relative; }
+  li::before { content: counter(s); position: absolute; left: -62px; top: -2px; width: 44px; height: 44px; border-radius: 50%;
+               background: var(--navy2); color: #fff; font-weight: 700; font-size: 26px; display: flex;
+               align-items: center; justify-content: center; }
+  li b { color: var(--navy); }
+  .diagram { flex: 1; display: flex; align-items: center; justify-content: center; }
+  .diagram img { height: 900px; width: auto; }
+</style></head>
+<body>
+<div class="bar"></div>
+<div class="frame">
+  <div class="side">
+    <div class="eyebrow">Architecture</div>
+    <h2>Every tool call passes through the broker</h2>
+    <ol>
+      <li><b>Least privilege</b>: only the tools and data this agent was granted</li>
+      <li><b>Business rules</b>: checked against the real records</li>
+      <li><b>Value provenance</b>: who chose each argument?</li>
+      <li><b>Context and trust</b>: risk, and how this run has behaved</li>
+    </ol>
+  </div>
+  <div class="diagram"><img src="../../img/architecture-compact.svg" alt="ztbroker architecture"></div>
+</div>
+</body></html>

@@ -1,0 +1,21 @@
+/* Shared style for the 1920x1080 video cards: the same palette and type as the submission PDFs. */
+:root {
+  --navy: #12263f; --navy2: #1f3a5f; --blue: #257de0; --ink: #1b2433; --muted: #5b6576; --line: #dbe3ee;
+  --tint: #f3f7fc; --allow: #1f8a4c; --monitor: #2f6db5; --stepup: #b7791f; --block: #c0392b;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { width: 1920px; height: 1080px; overflow: hidden; background: #fff; }
+body { font-family: 'Helvetica Neue', Helvetica, Arial, sans-serif; color: var(--ink); position: relative;
+       -webkit-font-smoothing: antialiased; }
+.bar { position: absolute; left: 0; right: 0; top: 0; height: 14px; background: var(--navy); }
+.bar::after { content: ""; position: absolute; left: 0; top: 14px; width: 100%; height: 6px; background: var(--blue); }
+.frame { position: absolute; left: 140px; right: 140px; top: 120px; bottom: 96px; display: flex; flex-direction: column; }
+.eyebrow { font-size: 26px; font-weight: 600; letter-spacing: 3px; text-transform: uppercase; color: var(--blue); }
+.foot { position: absolute; left: 140px; right: 140px; bottom: 44px; display: flex; justify-content: space-between;
+        font-size: 22px; color: #8a94a3; border-top: 1px solid var(--line); padding-top: 18px; }
+.mono { font-family: Menlo, 'SF Mono', Consolas, monospace; }
+.chips { display: flex; gap: 18px; }
+.chip { font-family: Menlo, 'SF Mono', Consolas, monospace; font-weight: 700; font-size: 30px; color: #fff;
+        padding: 12px 26px; border-radius: 8px; letter-spacing: 1px; }
+.allow { background: var(--allow); } .monitor { background: var(--monitor); }
+.stepup { background: var(--stepup); } .block { background: var(--block); }
