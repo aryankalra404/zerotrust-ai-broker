@@ -1,6 +1,6 @@
 # ADR 0011: Injection detector: generic heuristics first, optional small local classifier
 
-- **Status:** accepted
+- **Status:** accepted; the optional classifier is deferred by ADR 0019
 - **Date:** 2026-12-07
 
 ## Context
