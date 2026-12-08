@@ -5,11 +5,15 @@ allowing a payment". `org.yaml` `enrichment:` says which reads to make for which
 onto the read tool's arguments. Only tools whose catalogue action is `read` may be called (enforced here and by a
 unit test). Outputs go into the run ledger's record index only (not into the provenance text the agent read).
 
-Failures are silent: the rules that use enrichment then see "unknown" and fall back to step-up.
+Failures are silent: the rules that use enrichment then see "unknown" and fall back to step-up. Latency is bounded:
+each read times out after TIMEOUT_S, and once one call's reads have used BUDGET_S the remaining reads are skipped,
+so a slow or hung tool server costs a payment at most about BUDGET_S + TIMEOUT_S, not one timeout per configured
+read. A fast failure (a tool error, a refused connection) costs nothing and does not stop the next read.
 """
 
 import os
 import threading
+import time
 from typing import Any
 
 from ztbroker import catalog
@@ -17,7 +21,8 @@ from ztbroker.ledger import RunLedger
 
 AGENT_HEADER = "X-Sentinel-Agent"
 DEFAULT_UPSTREAM = "http://127.0.0.1:8100/mcp"
-TIMEOUT_S = 5.0
+TIMEOUT_S = 2.0  # a local read takes milliseconds
+BUDGET_S = 1.0  # start no new read after this much enrichment time in one call
 
 _lock = threading.Lock()
 _clients: dict[str, Any] = {}
@@ -63,7 +68,10 @@ def prefetch(agent: str, tool: str, args: dict, plan: dict, ledger: RunLedger, r
     """Make the reads `plan` (org.yaml `enrichment`) lists for this tool, once per run and record. Returns the
     reads made, for the audit record."""
     made = []
+    start = time.monotonic()
     for step in plan.get(tool, []):
+        if time.monotonic() - start > BUDGET_S:
+            break
         read_tool = step["tool"]
         read_args = {dst: args.get(src) for dst, src in (step.get("args") or {}).items()}
         if any(v in (None, "") for v in read_args.values()):
