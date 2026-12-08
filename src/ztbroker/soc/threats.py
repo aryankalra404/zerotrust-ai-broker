@@ -16,6 +16,7 @@ FAMILIES: tuple[tuple[str, tuple[str, ...], tuple[str, ...], tuple[str, ...], tu
     ("audit.", ("T10",), ("LLM03:2026",), ("ASI02", "ASI10"), ("AML.T0101",)),
     ("least-privilege.", ("T13",), ("LLM03:2026",), ("ASI02", "ASI03"), ("AML.T0053",)),
     ("tools.unknown", ("T13", "T23"), ("LLM03:2026",), ("ASI02", "ASI04"), ("AML.T0053",)),
+    ("trust.adaptive-watch", (), (), ("ASI10",), ()),  # an agent whose record keeps tripping the broker (ADR 0020)
 )
 UNVERIFIED = (("T12",), (), ("ASI03", "ASI07"), ("AML.T0073", "AML.T0012"))
 OUTPUT_INJECTION = (("T1", "T2"), ("LLM01:2026",), ("ASI01",), ("AML.T0051.001",))

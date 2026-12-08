@@ -13,6 +13,11 @@ const MAX_ROWS = 400;
 const MAX_INCIDENTS = 300;
 const SVGNS = "http://www.w3.org/2000/svg";
 const INJECTED_SIGNAL = "run.instruction_seen";
+// Adaptive trust (ADR 0020): what moved an agent's trust, in the words the console shows.
+const TRUST_EVENT = {
+  block: "blocked call", step_up_denied: "step-up denied", attacker_sourced: "attacker-sourced argument",
+  instruction_read: "read injected text", clean_run: "clean run",
+};
 
 // Rule family -> what the attacker was after. Keyed by our own rule-id prefixes (docs/threat-model.md).
 const FAMILY = [
@@ -247,6 +252,7 @@ function render(full) {
   renderRules(v);
   renderCoverage(v);
   renderAgents(v);
+  renderTrust(v);
   renderHeat(v);
   renderFilters();
   renderIntegrity();
@@ -526,15 +532,64 @@ function renderAgents(v) {
       i.style.flex = String(a[d]);
       mix.append(i);
     }
-    const trust = a.last && typeof a.last.trust === "number" ? a.last.trust : null;
+    const adaptive = a.last && typeof a.last.agent_trust === "number";
+    const trust = adaptive ? a.last.agent_trust : a.last && typeof a.last.trust === "number" ? a.last.trust : null;
+    const band = adaptive ? a.last.trust_band : trust !== null && trust < 70 ? "watch" : null;
     frag.append(el("tr", { class: a.name === state.agent ? "sel" : null, onclick: () => setAgent(state.agent === a.name ? "" : a.name) },
       el("td", { class: "name", text: a.name }),
       el("td", { class: "r", text: n(a.calls) }),
       el("td", {}, mix),
       el("td", { class: `r${a.stopped ? " stopped" : ""}`, text: n(a.stopped) }),
-      el("td", { class: `r${trust !== null && trust < 70 ? " trust-low" : ""}`, text: num(trust) })));
+      el("td", { class: `r${band === "watch" ? " trust-low" : band === "trusted" ? " trust-high" : ""}`, text: num(trust),
+        title: band ? `${band} band` : null })));
   }
   $("agents").replaceChildren(frag);
+}
+
+function renderTrust(v) {
+  // One sparkline per agent from the trust changes in the log, then the latest changes with their reasons.
+  const agents = new Map();
+  const changes = [];
+  for (const r of v.calls) {
+    if (typeof r.agent_trust !== "number") continue;
+    let a = agents.get(r.agent);
+    if (!a) agents.set(r.agent, (a = { name: r.agent, points: [typeof r.trust_at === "number" ? r.trust_at : r.agent_trust], last: r }));
+    for (const c of r.trust_changes || []) {
+      if (!c.delta) continue; // a penalty at the floor or a credit at the ceiling moves nothing
+      a.points.push(c.to);
+      changes.push({ ...c, agent: r.agent, seq: r.seq });
+    }
+    a.last = r;
+  }
+  const box = $("trust");
+  if (!agents.size) {
+    box.replaceChildren(el("p", { class: "prose muted", text: "No adaptive-trust records in this scope yet." }));
+    return;
+  }
+  const all = [...agents.values()].flatMap((a) => a.points);
+  const lo = Math.min(60, ...all) - 1, hi = Math.max(90, ...all) + 1;
+  const W = 100, H = 24, y = (t) => H - ((t - lo) / (hi - lo)) * H;
+  const frag = document.createDocumentFragment();
+  for (const a of [...agents.values()].sort((x, z) => x.name.localeCompare(z.name))) {
+    const pts = a.points.length > 1 ? a.points : [a.points[0], a.points[0]];
+    const d = pts.map((t, i) => `${i ? "L" : "M"}${((i / (pts.length - 1)) * W).toFixed(2)},${y(t).toFixed(2)}`).join("");
+    const s = svg("svg", { viewBox: `0 0 ${W} ${H}`, preserveAspectRatio: "none", "aria-hidden": "true" });
+    s.append(svg("line", { class: "line", x1: 0, x2: W, y1: y(70), y2: y(70) }), svg("path", { class: "spark", d }));
+    const band = a.last.trust_band || "normal";
+    frag.append(el("div", { class: `trust-row ${band}`, onclick: () => setAgent(state.agent === a.name ? "" : a.name),
+      title: `${a.name}: ${pts.length - 1} change${pts.length === 2 ? "" : "s"} in scope; dashed line = default watch line (70)` },
+      el("span", { class: "tname", text: a.name }), s,
+      el("span", { class: "tval", text: num(a.last.agent_trust, 1) }), el("span", { class: "tband", text: band })));
+  }
+  const log = el("ul", { class: "trust-log" });
+  for (const c of changes.slice(-6).reverse()) {
+    log.append(el("li", { onclick: () => openCall(c.seq), title: c.why || "" },
+      el("span", { class: "mono", text: c.agent }),
+      el("span", { class: "ev", text: `${TRUST_EVENT[c.event] || c.event} · #${c.seq}` }),
+      el("span", { class: `d ${c.delta >= 0 ? "up" : "down"}`, text: `${num(c.from, 1)} → ${num(c.to, 1)}` })));
+  }
+  if (changes.length) frag.append(log);
+  box.replaceChildren(frag);
 }
 
 function renderHeat(v) {
@@ -749,6 +804,20 @@ async function openCall(seq, fromRun) {
       };
       b.push(el("div", { class: "sec", text: "Scores" }), el("div", { class: "scores" },
         ...bar("Risk R", r.risk, 100), ...bar("Trust T", r.trust, 100), ...bar("Decision D = R + ¼(100 − T)", r.score, Math.max(100, r.score))));
+    }
+    if (typeof r.agent_trust === "number") {
+      const effect = r.trust_effect === "tightened" ? "Tightened: a clean call watched (Allow → Monitor) because the agent's trust is low"
+        : r.trust_effect === "relaxed" ? "Relaxed: a borderline score-only Monitor allowed because the agent has earned trust" : "None (step-ups and blocks never change with trust)";
+      b.push(el("div", { class: "sec", text: "Adaptive trust" }), kv([
+        ["At decision", `${num(r.trust_at, 1)}`],
+        ["After this call", `${num(r.agent_trust, 1)}  ·  ${r.trust_band || "–"}`],
+        ["Effect on this decision", effect],
+      ]));
+      if ((r.trust_changes || []).length) {
+        b.push(el("ul", { class: "trust-log" }, ...r.trust_changes.map((c) => el("li", { title: c.why || "" },
+          el("span", { text: TRUST_EVENT[c.event] || c.event }), el("span", { class: "ev muted", text: c.why || "" }),
+          el("span", { class: `d ${c.delta >= 0 ? "up" : "down"}`, text: `${num(c.from, 1)} → ${num(c.to, 1)}` })))));
+      }
     }
     const args = Object.entries(r.args || {});
     b.push(el("div", { class: "sec", text: "Arguments, as logged" }), args.length

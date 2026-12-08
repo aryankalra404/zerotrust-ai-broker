@@ -37,6 +37,7 @@ from ztbroker.soc.threats import map_record
 
 ARG_PREVIEW = 240
 PREFIX_RECHECK_S = 1.0
+TRUST_CHANGE_KEYS = ("event", "run", "from", "to", "delta", "why")
 
 
 def _clip(value: Any) -> Any:
@@ -67,6 +68,19 @@ def compact(record: dict[str, Any]) -> dict[str, Any]:
         out["policy_version"] = record.get("policy_version")
         return out
     inspection = record.get("inspection") or {}
+    adaptive = record.get("adaptive_trust") or {}
+    if adaptive:  # ADR 0020: the agent's trust carried across runs, and every change this call caused
+        out["agent_trust"] = adaptive.get("after")
+        out["trust_at"] = adaptive.get("at_decision")
+        out["trust_band"] = adaptive.get("band")
+        if adaptive.get("effect"):
+            out["trust_effect"] = adaptive["effect"]
+        if adaptive.get("changes"):
+            out["trust_changes"] = [
+                {k: c.get(k) for k in TRUST_CHANGE_KEYS if k in c}
+                for c in adaptive["changes"][:8]
+                if isinstance(c, dict)
+            ]
     out |= {
         "claimed": record.get("claimed_agent"),
         "action": record.get("action"),
