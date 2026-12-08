@@ -23,7 +23,8 @@ Submissions freeze at the deadline; dead links are not judged.
 >   (merged; open gap: checklist and Hindi held-out templates, 2 to 4 %)
 > - [x] Proposal PDF finished: [technical-proposal.pdf](proposal/technical-proposal.pdf), 5 pages, A4, 11 pt
 > - [x] Video script: [demo/video-script.md](demo/video-script.md) (5:00, all four decisions in one replay run)
-> - [ ] Then: refresh the report with live and wave 3 numbers, **record the video**, master PDF, Drive folder; fill
+> - [x] Security Evaluation Report refreshed with live and wave 3 numbers (5 pages)
+> - [ ] Then: **record the video**, master PDF, Drive folder; fill
 >   TEAM_NAME, TEAM_ID and COMMIT in the proposal and re-render (`uv run python scripts/render_report.py <md>`)
 
 ## Round 1: Threat model, architecture & Bronze ⏰ confirm deadline (8 or 10 Dec 2026)
