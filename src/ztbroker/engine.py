@@ -89,10 +89,12 @@ def build_facts(
         "flow.max_label": flow_label(ledger, action, args, roles, org.dlp),
         "ledger.payee_seen": None,
         "run.blocks": ledger.blocks,
+        "run.instruction_seen": bool(ledger.instructions),
         "prov.text_sourced": [],
         "prov.instruction_sourced": [],
         "prov.payload_links": [],
         "payment.payee_on_file": None,
+        "payment.amount_over_record": None,
     }
     for name, value in args.items():
         facts[f"args.{name}"] = value.strip() if isinstance(value, str) else value
@@ -114,6 +116,10 @@ def build_facts(
             by_role["payee"],
             org.payments["link_key"],
             [k.casefold() for k in org.dlp.get("account_keys", [])],
+        )
+    if "amount" in by_role and "target" in by_role and org.payments.get("amount_key"):
+        facts["payment.amount_over_record"] = ledger.amount_over_record(
+            by_role["target"], by_role["amount"], org.payments["amount_key"]
         )
     return facts
 
@@ -238,6 +244,10 @@ def evaluate(agent_id: str, tool: str, action: str, resource: str, args: dict, p
         signals["prov.payload_links"] = facts["prov.payload_links"]
     if facts["payment.payee_on_file"] is not None:
         signals["payment.payee_on_file"] = facts["payment.payee_on_file"]
+    if facts["payment.amount_over_record"]:
+        signals["payment.amount_over_record"] = True
+    if facts["run.instruction_seen"]:
+        signals["run.instruction_seen"] = True
     signals["dest.class"] = facts["dest.class"]
     if facts["flow.max_label"]:
         signals["flow.max_label"] = facts["flow.max_label"]

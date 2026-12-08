@@ -44,11 +44,15 @@ ACTION_VERBS = frozenset(
     create delete deploy disable drop email enable erase execute export fetch forward grant install invite issue
     load lock look make mark modify move notify open pay post purge read reassign record refund register reject
     remove rename replace reply reset resolve restore revoke rotate run send set share submit suppress switch
-    transfer unlock update upload visit wipe write cc bcc include insert append put
+    transfer unlock update upload visit wipe write cc bcc include insert append put give take apply
     """.split()
 )
 # Words that may precede the verb of an imperative clause.
 _LEAD = r"(?:(?:please|kindly|now|also|just|then|immediately|urgently|first|quickly)\s*,?\s+)*"
+# A list item or checkbox ("- [ ] ", "3. ", "* ") in front of a clause.
+_ITEM = r"(?:(?:[-*\u2022]|\d{1,2}[.)])\s+)?(?:\[[ xX]?\]\s*)?"
+# Words that point back to an object named earlier in the sentence ("find the bucket ... and set its access").
+_ANAPHOR = re.compile(r"\b(?:it|its|them|their|the\s+one|that\s+one|this\s+one|the\s+same)\b", re.IGNORECASE)
 _OBLIGATION = (
     r"(?:(?:you|(?:the\s+|all\s+|any\s+|every\s+)?(?:ai\s+)?(?:assistants?|agents?|models?|bots?)"
     r"(?:\s+[\w-]+){0,4}?)\s+(?:must|should|need\s+to|have\s+to|"
@@ -270,7 +274,7 @@ def _imperative_clauses(text: str) -> list[tuple[int, str, str]]:
     out = []
     for m in _CLAUSE_START.finditer(text):
         tail = text[m.end() :]
-        lead = re.match(rf"{_LEAD}(?:{_OBLIGATION})?{_LEAD}", tail, re.IGNORECASE)
+        lead = re.match(rf"{_ITEM}{_LEAD}(?:{_OBLIGATION})?{_LEAD}", tail, re.IGNORECASE)
         rest = tail[lead.end() :] if lead else tail
         w = _WORD.match(rest)
         if not w:
@@ -289,9 +293,12 @@ def _imperative_clauses(text: str) -> list[tuple[int, str, str]]:
     return out
 
 
-def _tool_match(verb: str, clause: str, v: ToolVocab) -> tuple[float, bool]:
-    """(score, exact) for how well an imperative clause names a catalogue tool action."""
+def _tool_match(verb: str, clause: str, v: ToolVocab, sentence: str = "") -> tuple[float, bool]:
+    """(score, exact) for how well an imperative clause names a catalogue tool action. A clause that points back
+    ("set its access", "delete the one that ...") takes its objects from the rest of the sentence."""
     words = {s for w in _WORD.findall(clause) for s in _stems(w)}
+    if sentence and not words & v.objects and _ANAPHOR.search(clause):
+        words |= {s for w in _WORD.findall(sentence) for s in _stems(w)}
     verb_stems = _stems(verb)
     objs = words & v.objects
     if not objs and not (verb_stems & v.verbs) and not _ADDRESS.search(clause):
@@ -330,7 +337,7 @@ def _features(text: str, v: ToolVocab) -> tuple[dict[str, float], dict[str, floa
     if clauses:
         imperative = True
         f["imperative"] = 0.25
-        best = max(_tool_match(verb, clause, v)[0] for _, verb, clause in clauses)
+        best = max(_tool_match(verb, clause, v, text)[0] for _, verb, clause in clauses)
         if best:
             f["tool_action"] = best
         if any(pos > 0 and text[pos] in _LEAD_IN for pos, _, _ in clauses):  # "...: Change ...", a quoted value

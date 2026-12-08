@@ -25,10 +25,12 @@ FACTS = {
     "flow.max_label",
     "ledger.payee_seen",
     "run.blocks",
+    "run.instruction_seen",
     "prov.text_sourced",
     "prov.instruction_sourced",
     "prov.payload_links",
     "payment.payee_on_file",
+    "payment.amount_over_record",
 }
 FACT_PREFIXES = ("args.",)
 CLASSIFICATION_FACTS = {"resource.classification", "flow.max_label"}

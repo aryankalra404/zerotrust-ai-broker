@@ -48,3 +48,15 @@ rules:
     risk: 70
     explain: "The {tool} content carries outside links taken from text read in this session ({prov.payload_links})."
     remediation: "Remove the link, or approve only if the user asked to pass it on."
+
+  - id: provenance.change-after-injected-instruction
+    description: Once this run has read text the injection detector flagged as instructions, every change and every
+      outgoing message needs a human decision. Reference-based attacks ("pay the largest unpaid invoice") use only
+      values already on file, so no value check sees them; the instruction they arrived in is the signal.
+    match: {actions: [write, egress]}
+    when:
+      run.instruction_seen: {is_true: true}
+    effect: step_up
+    risk: 65
+    explain: "This run read embedded instructions in untrusted content; {tool} may be carrying them out."
+    remediation: "Approve only if the user asked for this change."
