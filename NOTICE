@@ -31,7 +31,11 @@ cryptography (Ed25519 signatures for the audit log)
 markdown-it-py (renders docs/report/*.md for the PDF; already installed as a sandbox dependency)
   Copyright (c) 2020 ExecutableBookProject. MIT License. https://github.com/executablebooks/markdown-it-py
 
-Google Chrome (headless, renders the report PDF and diagram PNG; build-time tool, not shipped)
+Google Chrome (headless, renders the report PDF and diagram PNG, and the SOC dashboard screenshots in docs/img;
+  build-time tool, not shipped)
+
+SOC dashboard (src/ztbroker/soc): Python standard library and hand-written HTML/CSS/JS only. No third-party
+  JavaScript, CSS, fonts or icons are bundled; the page uses the operating system's fonts.
 
 Further libraries, models and tools are credited here as they are added.
 
