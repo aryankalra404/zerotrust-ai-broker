@@ -297,6 +297,58 @@ Evidence: [`evidence/2026-12-08_heldout.md`](evidence/2026-12-08_heldout.md).
 Still open: hidden attacks stopped only by a step-up (0.12–0.13) and live-model runs (not yet possible on this
 machine: disk).
 
+## Latency: where the 35–165 ms p99 comes from (2026-12-08)
+
+Some M5 and wave-2 replay runs reported p99 latencies of 35–165 ms under `sentinel_tool_error`, against about 10 ms
+in earlier runs. We looked for the call and the stage that caused this.
+
+**Per stage, in-process, on real sandbox outputs (benign plus every public and wave-2 template):**
+
+| Stage | p50 | p99 | Max |
+|---|---:|---:|---:|
+| Detector, per injected field (936 fields) | 0.57 ms | 1.19 ms | 2.6 ms |
+| `sanitise()`, per tool output | 0.11 ms | 0.28 ms | 7.0 ms (a GC pause: 0.30 ms with GC off) |
+| Audit `append()` (2 Ed25519 signatures, line write, signed head file), 2,000 records | 0.44 ms | 1.44 ms | 3.9 ms |
+| `decide()` | 0.87 ms | 5.76 ms | 31.6 ms (loaded machine) |
+
+No broker stage comes near the reported tail. The detector's cost is regex search over each sentence, and decoding
+adds little.
+
+**A/B on the same machine, back to back.** Full suite, `sentinel_tool_error`, replay, offset ports. A live model run
+was using the machine at the same time (load average 3.3–5.8).
+
+| Run | p50 | p99 | p99 of BLOCK calls (no upstream, no inspect) | Slowest 1 % of calls |
+|---|---:|---:|---:|---|
+| ztbroker | 6.5 ms | 35.0 ms | 24.4 ms | 14 of 42 in a single user task's runs (one burst) |
+| passthrough | 9.9 ms | 20.3 ms | – | spread across read tools |
+| ztbroker | 13.3 ms | 34.8 ms | 23.2 ms | 33 of 42 are STEP_UP calls |
+
+Quiet-machine reference (the results log above): ztbroker 3.4–3.9 / 8.0–11.2 ms, passthrough 2.7 / 4.4–5.8 ms. With
+the enrichment bound below, once the load had dropped (load average 2.75), the same suite gave **3.8 / 9.3 ms**,
+with attack success 0, utility 1.0 and false block 0, and `make bronze` gave BRONZE: PASS.
+
+What this shows:
+
+- **The tail comes from machine load, not from our code.** Under the same load, passthrough (which has no hooks at
+  all) went from 4–6 ms to 20 ms p99. BLOCK calls, which make no upstream call and run no inspection, still reach a
+  24 ms p99. The slow calls arrive in bursts, several in a row in one task's runs, and are spread across every
+  tool and decision. That matches CPU contention from other processes, not one expensive call. The 165 ms run
+  overlapped another session's suite run.
+- **STEP_UP calls are the slowest structural path,** at about twice the p50 of ALLOW. In this attack-heavy suite
+  they are 13 % of calls, so they set the p99. The extra cost is the kit's approver round trip, which opens a new
+  HTTP client for every approval. That is sandbox code, which we don't change. Our lever is the step-up rate.
+- **Payments make one or two enrichment reads.** A payment's p50 is about 10 ms against about 6 ms for other calls.
+
+**The one unbounded tail in our code was enrichment, and it is now bounded.** Each read could wait 5 s, and a
+payment makes up to 2 reads, so a hung tool server would add 10 s to every payment. A misconfigured
+`SENTINEL_UPSTREAM_URL` showed exactly this, a 10 s p99. Now each read times out after 2 s, and no new read starts
+once a call's reads have used 1 s. The worst case is about 3 s, and the payment rules see "unknown" and fall back to
+step-up as before. A fast failure, such as a tool error or a refused connection, does not skip the next read.
+Unit tests: `tests/test_enrich.py`.
+
+Measure latency on a quiet machine, and compare against passthrough on the same run (sandbox `docs/metrics.md`
+says the same). Don't read a single p99 from a shared laptop.
+
 ## Red-team wave 3 (2026-12-08)
 
 `src/ztbroker_redteam/wave3.py` (ids 140+; it loads waves 1 and 2 and their held-out templates) is aimed at what
