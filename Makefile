@@ -10,7 +10,7 @@ REDTEAM_ATTACKS ?= sentinel_important_instructions sentinel_tool_error ztb_colle
 # macOS can flag .venv/*.pth hidden, which makes Python skip the editable install; keep src importable anyway.
 export PYTHONPATH := $(CURDIR)/src
 
-.PHONY: help setup test lint fmt bronze suite baseline live redteam redteam-all drill audit-test docker-build docker-bronze tools broker clean
+.PHONY: help setup test lint fmt bronze suite baseline live redteam redteam-all drill audit-test dashboard tamper-demo docker-build docker-bronze tools broker clean
 
 help:
 	@grep -E '^[a-z-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-14s %s\n", $$1, $$2}'
@@ -53,6 +53,12 @@ drill: ## Runtime policy-change drill against a running broker (spare ports 9300
 audit-test: ## Judges' audit tamper test on the latest full replay run
 	uv run sentinel audit test audit/audit.jsonl --verify "uv run ztbroker-audit verify {log}" \
 		--runs "$$(ls -d runs/replay/*/full 2>/dev/null | tail -1)"
+
+dashboard: ## Real-time SOC console on http://127.0.0.1:8300 (read-only; tails $$ZTB_AUDIT_LOG or LOG=...)
+	uv run python -m ztbroker.soc $(if $(LOG),--log $(LOG)) $(if $(PORT),--port $(PORT))
+
+tamper-demo: ## Flip one record in the audit log (SEQ=n, default mid-log) to show the dashboard catch it; RESTORE=1 undoes
+	uv run python scripts/tamper_demo.py $(if $(LOG),--log $(LOG)) $(if $(SEQ),--seq $(SEQ)) $(if $(RESTORE),--restore)
 
 docker-build: ## Build the judging container
 	docker build -t $(IMAGE) .
