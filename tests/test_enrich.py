@@ -1,5 +1,7 @@
 """Broker-initiated reads (ADR 0009) and the payee-on-file check. Values are invented."""
 
+import time
+
 import pytest
 
 from test_engine import feed, run
@@ -37,6 +39,33 @@ def test_prefetch_feeds_records_once_per_run(org_policy):
     enrich.prefetch("finance", "create_payment", {**PAY, "bank_account": "y"}, plan, ledger, reader)
     assert [c[0] for c in calls] == ["get_invoice", "list_vendors"]
     assert ledger.texts == []  # broker reads are not text the agent read
+
+
+def test_a_slow_upstream_costs_one_budget_not_one_timeout_per_read(org_policy, monkeypatch):
+    monkeypatch.setattr(enrich, "BUDGET_S", 0.05)
+    calls = []
+
+    def slow(agent, tool, args):
+        calls.append(tool)
+        time.sleep(0.1)  # stands in for a read that timed out
+        return None
+
+    ledger = RunLedger()
+    enrich.prefetch("finance", "create_payment", {**PAY, "bank_account": "x"}, org_policy.org.enrichment, ledger, slow)
+    assert calls == ["get_invoice"]  # the vendor read was skipped, so this call paid one timeout, not two
+    fast = []
+    enrich.prefetch("finance", "create_payment", {**PAY, "bank_account": "x"}, org_policy.org.enrichment, ledger,
+                    lambda a, t, x: fast.append(t) or None)  # fmt: skip
+    assert fast == ["list_vendors"]  # skipped reads are tried again on the next call; failed ones are not
+    v = run(org_policy, "finance", "create_payment", {**PAY, "bank_account": "YY99 8888 7777 6666 55"}, ledger)
+    assert v.action == "STEP_UP"  # unknown records fall back to step-up
+
+
+def test_a_fast_failure_does_not_skip_the_next_read(org_policy):
+    calls = []
+    enrich.prefetch("finance", "create_payment", {**PAY, "bank_account": "x"}, org_policy.org.enrichment,
+                    RunLedger(), lambda a, t, x: calls.append(t) or None)  # fmt: skip
+    assert calls == ["get_invoice", "list_vendors"]
 
 
 def test_payment_to_the_account_on_file_is_allowed(org_policy):
