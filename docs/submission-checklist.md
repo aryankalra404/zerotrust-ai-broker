@@ -29,7 +29,7 @@ Submissions freeze at the deadline; dead links are not judged.
 
 ## Round 1: Threat model, architecture & Bronze ⏰ confirm deadline (8 or 10 Dec 2026)
 
-- [x] Registered on techfest.org; Team ID noted: `TM-33C03105DA0`
+- [x] Registered on techfest.org; Team ID noted: `TM-F13ECDF684F` (ZeroTrust team "Syntax"; `TM-33C03105DA0` is the SparkX team)
 - [x] **Technical Proposal PDF**: ≤ 5 pages, A4, ≥ 11 pt ([pdf](proposal/technical-proposal.pdf), 5 pages; team
   name, Team ID and commit placeholders still to fill)
   - [x] Threat model mapped to OWASP LLM Top 10 / OWASP Agentic / MITRE ATLAS (30% of Round 1)
