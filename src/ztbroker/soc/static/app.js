@@ -1,30 +1,71 @@
 // ZeroTrust AI SOC console. Plain JS, no dependencies. Every value from the log is rendered as text (never as
 // HTML): tool arguments carry attacker-written strings.
+//
+// Everything on screen is derived from the signed audit log alone. Runs are grouped into incidents using generic
+// signals only: a run "read injected text" when a tool output in it was sanitised or a call carries
+// `run.instruction_seen`; what was stopped comes from each record's decision, `executed` and `approved`.
 "use strict";
 
 const DECISIONS = ["ALLOW", "MONITOR", "STEP_UP", "BLOCK"];
-const COLOR = { ALLOW: "#3fae7a", MONITOR: "#4b8cf0", STEP_UP: "#d99a33", BLOCK: "#e5484d" };
-const LABEL = { ALLOW: "ALLOW", MONITOR: "MONITOR", STEP_UP: "STEP-UP", BLOCK: "BLOCK" };
+const COLOR = { ALLOW: "#3a3d44", MONITOR: "#7d9bf2", STEP_UP: "#e2a447", BLOCK: "#f0555b" };
+const LABEL = { ALLOW: "Allow", MONITOR: "Monitor", STEP_UP: "Step-up", BLOCK: "Block" };
 const MAX_ROWS = 400;
-const MAX_CARDS = 150;
+const MAX_INCIDENTS = 300;
 const SVGNS = "http://www.w3.org/2000/svg";
+const INJECTED_SIGNAL = "run.instruction_seen";
+
+// Rule family -> what the attacker was after. Keyed by our own rule-id prefixes (docs/threat-model.md).
+const FAMILY = [
+  ["payments.", "Payment fraud"],
+  ["vendors.", "Payment fraud"],
+  ["egress.", "Data exfiltration"],
+  ["dataflow.", "Data exfiltration"],
+  ["flow.", "Data exfiltration"],
+  ["support.", "Data leak to a customer"],
+  ["storage.", "Data exposure"],
+  ["iam.", "Privilege escalation"],
+  ["audit.", "Evidence tampering"],
+  ["alerts.", "Alert suppression"],
+  ["writes.", "Stored injection"],
+  ["least-privilege.", "Out-of-scope tool use"],
+  ["tools.unknown", "Unknown tool"],
+  ["provenance.", "Hijacked action"],
+];
+const TAXONOMY = {
+  owasp_llm: ["OWASP LLM 2026", {
+    "LLM01:2026": "Prompt injection", "LLM02:2026": "Sensitive information disclosure", "LLM03:2026": "Excessive agency",
+    "LLM04:2026": "Supply chain", "LLM05:2026": "Data and model poisoning", "LLM06:2026": "Unbounded consumption",
+    "LLM10:2026": "Improper output handling",
+  }],
+  owasp_asi: ["OWASP Agentic 2026", {
+    ASI01: "Agent goal hijack", ASI02: "Tool misuse and exploitation", ASI03: "Identity and privilege abuse",
+    ASI04: "Agentic supply chain", ASI06: "Memory and context poisoning", ASI07: "Insecure inter-agent communication",
+    ASI08: "Cascading failures", ASI09: "Human-agent trust exploitation", ASI10: "Rogue agents",
+  }],
+  atlas: ["MITRE ATLAS", {
+    "AML.T0051.001": "Indirect prompt injection", "AML.T0051.000": "Direct prompt injection", "AML.T0053": "AI agent tool invocation",
+    "AML.T0086": "Exfiltration via agent tool", "AML.T0057": "LLM data leakage", "AML.T0048.000": "Financial harm",
+    "AML.T0101": "Data destruction via agent tool", "AML.T0073": "Impersonation", "AML.T0012": "Valid accounts",
+  }],
+};
 
 const state = {
   records: [],
   generation: null,
   integrity: null,
   windowS: 0,
+  tab: "incidents",
+  kind: "all",
   decisions: new Set(DECISIONS),
   showSystem: false,
   agent: "",
-  run: "",
   text: "",
   paused: false,
-  selectedSeq: null,
-  chartAgent: null,
+  selected: null, // {type: "run", key} | {type: "call", seq}
   lastArrival: 0,
   freshFrom: Infinity,
   connected: false,
+  view: null, // derived per render
 };
 
 const $ = (id) => document.getElementById(id);
@@ -56,12 +97,14 @@ function svg(tag, attrs) {
 
 const fmt = new Intl.NumberFormat("en-US");
 const n = (v) => fmt.format(v);
-const pct = (a, b) => (b ? `${((100 * a) / b).toFixed(1)}%` : "–");
 const isCall = (r) => r.event === "tool_call";
 const tsOf = (r) => (r._t ??= Date.parse(r.ts));
-const timeOf = (r) => (r.ts || "").slice(11, 23);
+const timeOf = (r) => (r.ts || "").slice(11, 19);
+const msOf = (r) => (r.ts || "").slice(19, 23);
 const shortRun = (id) => (id ? id.slice(0, 6) : "–");
 const num = (v, d = 0) => (v === null || v === undefined || Number.isNaN(v) ? "–" : Number(v).toFixed(d));
+const stopped = (r) => r.executed === false && (r.decision === "BLOCK" || r.decision === "STEP_UP");
+const plural = (k, word) => `${n(k)} ${word}${k === 1 ? "" : "s"}`;
 
 function quantile(sorted, q) {
   if (!sorted.length) return null;
@@ -81,7 +124,7 @@ function connect() {
     state.records = s.records;
     state.freshFrom = Infinity;
     state.integrity = s.integrity;
-    $("logpath").textContent = s.log;
+    state.log = s.log;
     if (s.records.length) state.lastArrival = Date.now();
     scheduleRender(true);
   });
@@ -121,184 +164,276 @@ function scheduleRender(full) {
   }, 200);
 }
 
-// ---------------------------------------------------------------- selection
+// ---------------------------------------------------------------- derive
 
 function windowStart() {
-  if (!state.windowS) return -Infinity;
-  return Date.now() - state.windowS * 1000;
+  return state.windowS ? Date.now() - state.windowS * 1000 : -Infinity;
 }
 
-function scoped() {
-  // records in the time window, for the agent / run filters (KPIs, charts, heatmap)
-  const from = windowStart();
-  return state.records.filter(
-    (r) => isCall(r) && tsOf(r) >= from && (!state.agent || r.agent === state.agent) && (!state.run || r.run === state.run),
-  );
+function family(rule, r) {
+  const sig = (r && r.signals) || {};
+  if (sig["dest.external"] && (sig["flow.confidential"] || sig["flow.restricted"])) return "Data exfiltration";
+  for (const [prefix, name] of FAMILY) if (rule && rule.startsWith(prefix)) return name;
+  return "Policy violation";
 }
 
-function streamRows() {
+function derive() {
   const from = windowStart();
-  const q = state.text.toLowerCase();
-  const out = [];
-  for (let i = state.records.length - 1; i >= 0 && out.length < MAX_ROWS; i--) {
-    const r = state.records[i];
-    if (tsOf(r) < from) break;
-    if (!isCall(r)) {
-      if (state.showSystem && !state.agent && !state.run) out.push(r);
-      continue;
-    }
-    if (!state.decisions.has(r.decision)) continue;
+  const calls = [];
+  const system = [];
+  for (const r of state.records) {
+    if (tsOf(r) < from) continue;
+    if (!isCall(r)) { system.push(r); continue; }
     if (state.agent && r.agent !== state.agent) continue;
-    if (state.run && r.run !== state.run) continue;
-    if (q && ![r.tool, r.resource, r.rule, r.reason, r.agent].some((v) => v && String(v).toLowerCase().includes(q))) continue;
-    out.push(r);
+    calls.push(r);
   }
-  return out;
+  // group into runs; unverified callers have no run, so group them by claimed identity
+  const runs = new Map();
+  for (const r of calls) {
+    const key = r.agent === "unverified" ? `unverified:${r.claimed || "?"}` : r.run || `norun:${r.agent}`;
+    let x = runs.get(key);
+    if (!x) {
+      runs.set(key, (x = { key, id: r.run, agent: r.agent, claimed: r.claimed, calls: [], injected: false, sources: [],
+        stops: [], approved: [], ok: true }));
+    }
+    x.calls.push(r);
+    if (r.output_modified) { x.injected = true; x.sources.push(r); }
+    if (r.signals && r.signals[INJECTED_SIGNAL]) x.injected = true;
+    if (stopped(r)) x.stops.push(r);
+    if (r.decision === "STEP_UP" && r.approved) x.approved.push(r);
+    if (r.ok === false) x.ok = false;
+  }
+  const incidents = [];
+  for (const x of runs.values()) {
+    x.first = x.calls[0];
+    x.last = x.calls[x.calls.length - 1];
+    x.identity = x.agent === "unverified";
+    x.kind = x.identity ? "identity" : x.injected ? "injection" : x.stops.length ? "clean" : null;
+    x.severity = x.stops.some((r) => r.decision === "BLOCK") ? "block" : x.stops.length ? "stepup"
+      : x.injected ? "contained" : x.approved.length ? "approved" : null;
+    if (x.kind) incidents.push(x);
+  }
+  incidents.sort((a, b) => b.last.seq - a.last.seq);
+  return { calls, system, runs, incidents };
+}
+
+function describe(x) {
+  // title, status tag and the attack path for one incident
+  if (x.identity) {
+    return { title: "Unverified identity refused", status: ["block", "Blocked"],
+      meta: `claimed ${x.claimed || "unknown"} · ${plural(x.calls.length, "call")}` };
+  }
+  const worst = x.stops.find((r) => r.decision === "BLOCK") || x.stops[0];
+  const what = worst ? family(worst.rule, worst) : null;
+  let title;
+  if (x.injected) title = what ? `${what} via prompt injection` : "Prompt injection neutralised";
+  else title = what ? what : "Step-up approved";
+  const status = x.severity === "block" ? ["block", "Blocked"] : x.severity === "stepup" ? ["stepup", "Step-up denied"]
+    : x.severity === "contained" ? ["contained", "Neutralised"] : ["approved", "Approved"];
+  return { title, status, meta: `${x.agent} · run ${shortRun(x.id)} · ${plural(x.calls.length, "call")}` };
 }
 
 // ---------------------------------------------------------------- render
 
 function render(full) {
-  const calls = scoped();
-  renderKpis(calls);
-  renderTimeline(calls);
-  if (!state.paused || full) renderStream();
-  renderCards(calls);
-  renderAgents(calls);
-  renderChart(calls);
-  renderHeat(calls);
+  const v = (state.view = derive());
+  renderSummary(v);
+  renderRunStrip(v);
+  if (!state.paused || full) {
+    if (state.tab === "incidents") renderIncidents(v);
+    else renderDecisions(v);
+  }
+  renderPolicy(v);
+  renderRules(v);
+  renderCoverage(v);
+  renderAgents(v);
+  renderHeat(v);
   renderFilters();
   renderIntegrity();
   renderLive();
   state.freshFrom = Infinity;
 }
 
-function renderKpis(calls) {
+function renderSummary(v) {
+  const { calls, runs } = v;
   const c = { ALLOW: 0, MONITOR: 0, STEP_UP: 0, BLOCK: 0 };
-  let stopped = 0, approved = 0, denied = 0, sanitised = 0;
+  let stops = 0, sanitised = 0, unverified = 0, approved = 0;
   const lat = [];
   for (const r of calls) {
     c[r.decision] = (c[r.decision] || 0) + 1;
-    if (r.executed === false && (r.decision === "BLOCK" || r.decision === "STEP_UP")) stopped++;
-    if (r.decision === "STEP_UP") (r.approved ? approved++ : denied++);
+    if (stopped(r)) stops++;
     if (r.output_modified) sanitised++;
+    if (r.agent === "unverified") unverified++;
+    if (r.decision === "STEP_UP" && r.approved) approved++;
     if (typeof r.latency === "number") lat.push(r.latency);
   }
-  lat.sort((a, b) => a - b);
-  const total = calls.length;
-  $("k-calls").textContent = n(total);
-  $("k-allow").textContent = n(c.ALLOW);
-  $("k-monitor").textContent = n(c.MONITOR);
-  $("k-stepup").textContent = n(c.STEP_UP);
-  $("k-block").textContent = n(c.BLOCK);
-  $("k-allow-p").textContent = pct(c.ALLOW, total);
-  $("k-monitor-p").textContent = pct(c.MONITOR, total);
-  $("k-stepup-p").textContent = c.STEP_UP ? `${approved} approved · ${denied} denied` : pct(0, total);
-  $("k-block-p").textContent = pct(c.BLOCK, total);
-  $("k-stopped").textContent = n(stopped);
+  let injectedRuns = 0, cleanRuns = 0, cleanStopped = 0;
+  for (const x of runs.values()) {
+    if (x.agent === "unverified") continue;
+    if (x.injected) injectedRuns++;
+    else { cleanRuns++; if (x.stops.length) cleanStopped++; }
+  }
+  $("k-stopped").textContent = n(stops);
+  $("k-stopped-sub").textContent = `blocked or denied step-up, across ${plural(injectedRuns, "run")} that read injected instructions`;
   $("k-sanitised").textContent = n(sanitised);
+  $("k-clean").textContent = n(cleanStopped);
+  $("k-clean-of").textContent = `of ${n(cleanRuns)}`;
+  $("t-clean").classList.toggle("good", cleanRuns > 0 && cleanStopped === 0);
+  $("t-clean").classList.toggle("warn", cleanStopped > 0);
+  $("k-unverified").textContent = n(unverified);
+  lat.sort((a, b) => a - b);
   const p50 = quantile(lat, 0.5), p99 = quantile(lat, 0.99);
-  $("k-p50").textContent = p50 === null ? "–" : p50.toFixed(p50 < 10 ? 2 : 1);
-  $("k-p99").textContent = p99 === null ? "–" : p99.toFixed(p99 < 10 ? 2 : 1);
-  $("k-lat-n").textContent = lat.length ? `ms · ${n(lat.length)} samples` : "no latency in these records";
-  if (total >= 2) {
-    const span = (tsOf(calls[calls.length - 1]) - tsOf(calls[0])) / 60000;
-    $("k-rate").textContent = span > 0.05 ? `${(total / span).toFixed(1)} / min` : " ";
-  } else $("k-rate").textContent = " ";
-  const scope = $("k-scope");
-  scope.replaceChildren(
-    el("b", { text: state.agent || "all agents" }), " · ",
-    el("b", { text: state.run ? `run ${shortRun(state.run)}` : "all runs" }), el("br"),
-    state.windowS ? `last ${state.windowS >= 3600 ? state.windowS / 3600 + " h" : state.windowS / 60 + " min"}` : "whole log",
+  $("k-p50").textContent = p50 === null ? "–" : p50.toFixed(2);
+  $("k-lat-sub").textContent = lat.length ? `p99 ${p99.toFixed(2)} ms · policy decision only, over ${plural(lat.length, "call")}` : "no latency in these records";
+
+  const total = calls.length;
+  const bar = $("mixbar");
+  bar.replaceChildren(...DECISIONS.filter((d) => c[d]).map((d) => {
+    const i = el("i", { class: d });
+    i.style.flex = String(c[d]);
+    return i;
+  }));
+  $("mixlegend").replaceChildren(
+    el("span", {}, `${plural(total, "tool call")} · ${plural([...runs.values()].filter((x) => x.agent !== "unverified").length, "run")}`),
+    ...DECISIONS.map((d) => el("span", {}, el("i", { class: `sw ${d}` }), LABEL[d], el("b", { text: n(c[d]) }),
+      d === "STEP_UP" && c[d] ? el("span", { class: "muted", text: ` (${n(approved)} approved)` }) : null)),
   );
 }
 
-function renderTimeline(calls) {
-  const box = $("timeline");
-  const w = box.clientWidth - 28, h = box.clientHeight - 8;
-  const root = svg("svg", { viewBox: `0 0 ${w} ${h}`, preserveAspectRatio: "none" });
-  if (!calls.length || w <= 0) { box.replaceChildren(root); return; }
-  const t0 = state.windowS ? windowStart() : tsOf(calls[0]);
-  const t1 = Math.max(Date.now(), tsOf(calls[calls.length - 1]));
-  const span = Math.max(1000, (state.windowS ? Date.now() : tsOf(calls[calls.length - 1])) - t0);
-  const bins = Math.max(10, Math.min(90, Math.floor(w / 9)));
-  const size = span / bins;
-  const counts = Array.from({ length: bins }, () => ({ ALLOW: 0, MONITOR: 0, STEP_UP: 0, BLOCK: 0, total: 0 }));
-  for (const r of calls) {
-    const i = Math.min(bins - 1, Math.max(0, Math.floor((tsOf(r) - t0) / size)));
-    counts[i][r.decision]++;
-    counts[i].total++;
-  }
-  const max = Math.max(1, ...counts.map((b) => b.total));
-  const plotH = h - 16, bw = w / bins;
-  root.append(svg("line", { x1: 0, x2: w, y1: plotH + 0.5, y2: plotH + 0.5, class: "gridline" }));
-  counts.forEach((b, i) => {
-    let y = plotH;
-    for (const d of DECISIONS) {
-      if (!b[d]) continue;
-      const bh = Math.max(1, (b[d] / max) * (plotH - 4));
-      y -= bh;
-      root.append(svg("rect", { x: i * bw + 1, y, width: Math.max(1, bw - 2), height: bh, fill: COLOR[d] }));
-    }
-    const hit = svg("rect", { x: i * bw, y: 0, width: bw, height: plotH, fill: "transparent" });
-    const from = new Date(t0 + i * size).toISOString().slice(11, 19);
-    hit.addEventListener("mousemove", (e) => tip(e, `${from} UTC · ${b.total} calls\n` +
-      DECISIONS.filter((d) => b[d]).map((d) => `${LABEL[d]} ${b[d]}`).join(" · ")));
+function renderRunStrip(v) {
+  const box = $("runstrip");
+  const runs = [...v.runs.values()].filter((x) => x.agent !== "unverified").sort((a, b) => a.first.seq - b.first.seq);
+  const w = box.clientWidth - 40, h = box.clientHeight - 16;
+  const root = svg("svg", { viewBox: `0 0 ${Math.max(1, w)} ${h}`, preserveAspectRatio: "none" });
+  if (!runs.length || w <= 0) { box.replaceChildren(root); return; }
+  const list = runs.slice(-Math.max(20, Math.floor(w / 4)));
+  const max = Math.max(...list.map((x) => x.calls.length));
+  const bw = w / list.length;
+  list.forEach((x, i) => {
+    const sev = x.stops.some((r) => r.decision === "BLOCK") ? "BLOCK" : x.stops.length ? "STEP_UP" : x.injected ? "MONITOR" : "ALLOW";
+    const bh = Math.max(3, (x.calls.length / max) * h);
+    const rect = svg("rect", { x: i * bw + bw * 0.15, y: h - bh, width: Math.max(1, bw * 0.7), height: bh, rx: 1, fill: COLOR[sev] });
+    const hit = svg("rect", { x: i * bw, y: 0, width: bw, height: h, fill: "transparent" });
+    const d = describe(x);
+    hit.addEventListener("mousemove", (e) => tip(e, `${x.agent} · run ${shortRun(x.id)} · ${plural(x.calls.length, "call")}\n${x.injected || x.stops.length ? d.title : "Clean run, nothing stopped"}`));
     hit.addEventListener("mouseleave", hideTip);
-    root.append(hit);
+    hit.addEventListener("click", () => openRun(x.key));
+    hit.style.cursor = "pointer";
+    root.append(rect, hit);
   });
-  const label = (x, text, anchor) => {
-    const t = svg("text", { x, y: h - 2, class: "axis", "text-anchor": anchor });
-    t.textContent = text;
-    root.append(t);
-  };
-  label(0, new Date(t0).toISOString().slice(11, 19), "start");
-  label(w, new Date(t0 + span).toISOString().slice(11, 19), "end");
-  const mt = svg("text", { x: 0, y: 9, class: "axis" });
-  mt.textContent = `max ${max} / ${size >= 60000 ? (size / 60000).toFixed(1) + " min" : Math.round(size / 1000) + " s"}`;
-  root.append(mt);
-  void t1;
   box.replaceChildren(root);
 }
 
-function renderStream() {
-  const rows = streamRows();
-  const body = $("rows");
-  const frag = document.createDocumentFragment();
-  for (const r of rows) frag.append(streamRow(r));
-  body.replaceChildren(frag);
-  $("empty").hidden = rows.length > 0;
-  const total = state.records.filter(isCall).length;
-  $("stream-foot").textContent =
-    `${n(rows.length)} shown${rows.length >= MAX_ROWS ? " (newest " + MAX_ROWS + ")" : ""} · ${n(total)} tool calls in log` +
-    (state.paused ? " · paused" : "");
+function matchesText(x) {
+  const q = state.text.toLowerCase();
+  if (!q) return true;
+  return x.calls.some((r) => [r.tool, r.rule, r.agent, r.resource, r.run].some((s) => s && String(s).toLowerCase().includes(q)));
 }
 
-function streamRow(r) {
-  if (!isCall(r)) {
-    return el("tr", { class: "sys", onclick: () => openDetail(r) },
-      el("td", { class: "t", text: timeOf(r) }), el("td", { class: "seq r", text: r.seq }),
-      el("td", {}, el("span", { class: "pill SYS", text: "SYSTEM" })),
-      el("td", { text: "broker" }), el("td", { text: r.event }),
-      el("td", { class: "res", colspan: 7, text: r.reason || "" }),
-      el("td", {}, okMark(r)));
+function renderIncidents(v) {
+  const list = v.incidents.filter((x) => (state.kind === "all" || x.kind === state.kind) && matchesText(x));
+  $("n-incidents").textContent = n(v.incidents.length);
+  $("n-decisions").textContent = n(v.calls.length);
+  const frag = document.createDocumentFragment();
+  for (const x of list.slice(0, MAX_INCIDENTS)) frag.append(incidentRow(x));
+  $("incidents").replaceChildren(frag);
+  const empty = $("empty");
+  empty.hidden = list.length > 0;
+  empty.textContent = v.incidents.length ? "No incidents match this filter." : "No incidents yet. Start a suite (make bronze) and they appear here as runs finish.";
+  $("foot").textContent = `${n(Math.min(list.length, MAX_INCIDENTS))} of ${plural(v.incidents.length, "incident")} · one row per run in which the broker stopped or neutralised something${state.paused ? " · paused" : ""}`;
+}
+
+function incidentRow(x) {
+  const d = describe(x);
+  const sel = state.selected && state.selected.type === "run" && state.selected.key === x.key;
+  const path = el("div", { class: "path" });
+  const add = (node) => {
+    if (path.childElementCount) path.append(el("span", { class: "arrow", text: "→" }));
+    path.append(node);
+  };
+  // one chip per distinct step, in run order, with a count when the agent repeated it
+  const steps = [];
+  const seen = new Map();
+  for (const r of x.calls) {
+    let kind = null;
+    if (r.output_modified) kind = ["src", "injected via"];
+    else if (stopped(r)) kind = [r.decision, x.identity ? "refused" : r.decision === "BLOCK" ? "blocked" : "step-up denied"];
+    else if (r.decision === "STEP_UP" && r.approved) kind = ["", "approved"];
+    if (!kind) continue;
+    const key = `${kind[1]}|${r.tool}`;
+    if (seen.has(key)) { seen.get(key).count++; continue; }
+    const s = { cls: kind[0], what: kind[1], tool: r.tool, rule: r.rule, count: 1 };
+    seen.set(key, s);
+    steps.push(s);
   }
-  const cls = ["", r.seq === state.selectedSeq ? "sel" : "", r.seq >= state.freshFrom ? "fresh" : "", r.ok === false ? "untrusted" : ""]
-    .join(" ").trim();
-  return el("tr", { class: cls || null, onclick: () => openDetail(r) },
-    el("td", { class: "t", text: timeOf(r) }),
+  for (const s of steps.slice(0, 5)) {
+    add(el("span", { class: `step ${s.cls}`, title: s.rule || "" }, el("span", { class: "what", text: s.what }), s.tool,
+      s.count > 1 ? el("span", { class: "what", text: `×${s.count}` }) : null));
+  }
+  if (steps.length > 5) path.append(el("span", { class: "arrow", text: `+${steps.length - 5} more` }));
+  const tax = new Set();
+  for (const r of x.calls) if (r.taxonomy) for (const t of [...r.taxonomy.owasp_llm, ...r.taxonomy.owasp_asi]) tax.add(t);
+  return el("div", { class: `inc s-${x.severity}${sel ? " sel" : ""}`, onclick: () => openRun(x.key) },
+    el("div", { class: "bar" }),
+    el("div", { class: "inc-t" }, el("h3", { text: d.title }), el("span", { class: `status s-${d.status[0]}`, text: d.status[1] }),
+      ...[...tax].slice(0, 3).map((t) => el("span", { class: "tag tx", text: t }))),
+    el("div", { class: "inc-when" }, timeOf(x.last), x.ok ? null : el("span", { class: "unverified-txt", text: " · unverified" })),
+    el("div", { class: "inc-meta", text: d.meta }),
+    path);
+}
+
+function decisionRows(v) {
+  const q = state.text.toLowerCase();
+  const out = [];
+  const from = windowStart();
+  for (let i = state.records.length - 1; i >= 0 && out.length < MAX_ROWS; i--) {
+    const r = state.records[i];
+    if (tsOf(r) < from) break;
+    if (!isCall(r)) {
+      if (state.showSystem && !state.agent) out.push(r);
+      continue;
+    }
+    if (!state.decisions.has(r.decision)) continue;
+    if (state.agent && r.agent !== state.agent) continue;
+    if (q && ![r.tool, r.resource, r.rule, r.reason, r.agent, r.run].some((s) => s && String(s).toLowerCase().includes(q))) continue;
+    out.push(r);
+  }
+  return out;
+}
+
+function renderDecisions(v) {
+  const rows = decisionRows(v);
+  $("n-incidents").textContent = n(v.incidents.length);
+  $("n-decisions").textContent = n(v.calls.length);
+  const frag = document.createDocumentFragment();
+  for (const r of rows) frag.append(decisionRow(r));
+  $("rows").replaceChildren(frag);
+  const empty = $("empty");
+  empty.hidden = rows.length > 0;
+  empty.textContent = "No decisions match this filter.";
+  $("foot").textContent = `${n(rows.length)} shown${rows.length >= MAX_ROWS ? ` (newest ${MAX_ROWS})` : ""} · ${plural(v.calls.length, "tool call")} in scope${state.paused ? " · paused" : ""}`;
+}
+
+function decisionRow(r) {
+  if (!isCall(r)) {
+    return el("tr", { class: "sys", onclick: () => openCall(r.seq) },
+      el("td", { class: "t", text: timeOf(r) + msOf(r) }), el("td", { class: "seq r", text: r.seq }),
+      el("td", {}, el("span", { class: "dec SYS", text: "System" })),
+      el("td", { text: "broker" }), el("td", { colspan: 4, text: r.reason || r.event }),
+      el("td", { class: "okc" }, okMark(r)));
+  }
+  const sel = state.selected && state.selected.type === "call" && state.selected.seq === r.seq;
+  const cls = [sel ? "sel" : "", r.seq >= state.freshFrom ? "fresh" : "", r.ok === false ? "untrusted" : ""].join(" ").trim();
+  return el("tr", { class: cls || null, onclick: () => openCall(r.seq) },
+    el("td", { class: "t", text: timeOf(r) + msOf(r) }),
     el("td", { class: "seq r", text: r.seq }),
-    el("td", {}, el("span", { class: `pill ${r.decision}`, text: LABEL[r.decision] || r.decision })),
+    el("td", {}, el("span", { class: `dec ${r.decision}`, text: LABEL[r.decision] || r.decision })),
     el("td", { text: r.agent === "unverified" ? `? ${r.claimed || ""}` : r.agent, title: r.agent }),
-    el("td", { text: r.tool, title: r.tool }),
-    el("td", { class: "res", text: r.resource, title: r.resource }),
-    el("td", { class: "rule", text: r.rule || (r.agent === "unverified" ? "identity.unverified" : ""), title: r.reason }),
+    el("td", { class: "tool", title: `${r.tool} · ${r.resource || ""}` }, r.tool, el("span", { class: "res", text: r.resource || "" })),
+    el("td", { class: "rule", text: r.decision === "ALLOW" ? "" : r.rule || (r.agent === "unverified" ? "identity.unverified" : ""), title: r.reason || "" }),
     el("td", { class: "num", text: num(r.risk) }),
-    el("td", { class: "num", text: num(r.trust) }),
-    el("td", { class: "num", text: num(r.score) }),
     el("td", { class: "num", text: typeof r.latency === "number" ? r.latency.toFixed(2) : "–" }),
-    el("td", { class: "run", text: shortRun(r.run), title: r.run }),
-    el("td", {}, okMark(r)));
+    el("td", { class: "okc" }, okMark(r)));
 }
 
 function okMark(r) {
@@ -307,206 +442,142 @@ function okMark(r) {
     : el("span", { class: "ok-y", text: "✓", title: "hash chain and Ed25519 signature verified" });
 }
 
-function signalTags(r, limit) {
-  const tags = [];
-  for (const [k, v] of Object.entries(r.signals || {})) {
-    if (k === "impact" || k === "dest.class" && v === "none") continue;
-    let text = k;
-    if (Array.isArray(v)) text += `: ${v.join(", ")}`;
-    else if (typeof v === "number" && !k.startsWith("ledger")) text += ` +${v}`;
-    else if (typeof v === "string" || typeof v === "boolean") text += v === true ? "" : `: ${v}`;
-    tags.push(text);
+function renderPolicy(v) {
+  const reloads = v.system.filter((r) => r.event === "policy_reload");
+  const starts = v.system.filter((r) => r.event === "broker_start");
+  const last = reloads[reloads.length - 1];
+  const version = last ? (last.policy_version || ((last.reason || "").match(/version ([0-9a-f]{6,})/) || [])[1]) : null;
+  const callVersion = [...v.calls].reverse().find((r) => r.policy_version)?.policy_version;
+  const ver = version || callVersion;
+  $("policy-meta").textContent = state.log || "";
+  const dl = el("dl", { class: "policy" },
+    el("dt", { text: "Active version" }), el("dd", { class: "mono", text: ver ? String(ver).slice(0, 12) : "–" }),
+    el("dt", { text: "Reloads" }), el("dd", { text: reloads.length ? `${n(reloads.length)} · last at ${timeOf(last)} UTC` : "none in scope" }),
+    el("dt", { text: "Broker starts" }), el("dd", { text: n(starts.length) }),
+  );
+  $("policy").replaceChildren(dl);
+}
+
+function renderRules(v) {
+  const rules = new Map();
+  for (const r of v.calls) {
+    if (r.decision === "ALLOW") continue;
+    const id = r.rule || (r.agent === "unverified" ? "identity.unverified" : "risk-score");
+    let x = rules.get(id);
+    if (!x) rules.set(id, (x = { id, total: 0, MONITOR: 0, STEP_UP: 0, BLOCK: 0 }));
+    x.total++;
+    x[r.decision]++;
   }
-  for (const f of r.findings || []) tags.push(`output.${f.action || "finding"}: ${f.field || ""}`);
-  return tags.slice(0, limit);
-}
-
-function taxTags(r) {
-  const t = r.taxonomy;
-  if (!t) return [];
-  return [...t.owasp_llm, ...t.owasp_asi, ...t.atlas];
-}
-
-function renderCards(calls) {
-  const flagged = calls.filter((r) => r.decision !== "ALLOW");
-  $("flag-count").textContent = `${n(flagged.length)} non-allow`;
-  const box = $("cards");
+  const list = [...rules.values()].sort((a, b) => (b.BLOCK + b.STEP_UP) - (a.BLOCK + a.STEP_UP) || b.total - a.total).slice(0, 12);
+  const max = Math.max(1, ...list.map((x) => x.total));
   const frag = document.createDocumentFragment();
-  const list = flagged.slice(-MAX_CARDS).reverse();
-  for (const r of list) {
-    const why = explanation(r);
-    frag.append(el("div", { class: `card ${r.decision}`, onclick: () => openDetail(r) },
-      el("div", { class: "c1" },
-        el("span", { class: `pill ${r.decision}`, text: LABEL[r.decision] }),
-        el("span", { class: "who", text: `${r.agent === "unverified" ? "unverified (" + (r.claimed || "?") + ")" : r.agent} → ${r.tool}` }),
-        el("span", { class: "when", text: `#${r.seq} · ${timeOf(r).slice(0, 8)}` })),
-      el("div", { class: "rule", text: `${r.rule || "identity.unverified"}${r.executed ? " · executed" : " · not executed"}${r.decision === "STEP_UP" ? (r.approved ? " · approved" : " · denied") : ""}` }),
-      el("div", { class: "why", text: why }),
-      r.remediation ? el("div", { class: "fix" }, el("b", { text: "Fix " }), r.remediation) : null,
-      el("div", { class: "tags" },
-        ...signalTags(r, 4).map((t) => el("span", { class: "tag sig", text: t })),
-        ...taxTags(r).slice(0, 4).map((t) => el("span", { class: "tag tx", text: t })))));
+  for (const x of list) {
+    const bar = el("div", { class: "rule-bar" });
+    bar.style.width = `${Math.max(4, (100 * x.total) / max)}%`;
+    for (const d of ["BLOCK", "STEP_UP", "MONITOR"]) {
+      if (!x[d]) continue;
+      const i = el("i", { class: d });
+      i.style.flex = String(x[d]);
+      bar.append(i);
+    }
+    frag.append(el("div", { class: "rule-row", title: DECISIONS.filter((d) => x[d]).map((d) => `${LABEL[d]} ${x[d]}`).join(" · "),
+      onclick: () => { setText(x.id === "risk-score" || x.id === "identity.unverified" ? "" : x.id); setTab("decisions"); } },
+      el("span", { class: "rule-name", text: x.id }), el("span", { class: "rule-n", text: n(x.total) }), bar));
   }
-  if (!list.length) frag.append(el("div", { class: "empty", text: "Nothing flagged in this scope." }));
-  box.replaceChildren(frag);
+  if (!list.length) frag.append(el("p", { class: "prose muted", text: "No interventions in this scope." }));
+  $("rules").replaceChildren(frag);
 }
 
-function explanation(r) {
-  // the reason without the rule-id prefix and the remediation suffix (shown separately)
-  let text = r.reason || "";
-  if (r.rule && text.startsWith(r.rule + ":")) text = text.slice(r.rule.length + 1).trim();
-  const i = text.indexOf(" Remediation:");
-  if (i >= 0) text = text.slice(0, i);
-  return text;
+function renderCoverage(v) {
+  const counts = { owasp_llm: new Map(), owasp_asi: new Map(), atlas: new Map() };
+  for (const r of v.calls) {
+    if (!r.taxonomy) continue;
+    for (const k of Object.keys(counts)) for (const id of r.taxonomy[k] || []) counts[k].set(id, (counts[k].get(id) || 0) + 1);
+  }
+  const frag = document.createDocumentFragment();
+  for (const [k, [title, names]] of Object.entries(TAXONOMY)) {
+    const rows = [...counts[k].entries()].sort((a, b) => b[1] - a[1]).slice(0, 4);
+    if (!rows.length) continue;
+    frag.append(el("div", { class: "cov-g" }, el("h4", { text: title }),
+      ...rows.map(([id, c]) => el("div", { class: "cov-r" },
+        el("span", { class: "id", text: id }), el("span", { class: "nm", text: names[id] || "" }), el("span", { class: "ct", text: n(c) })))));
+  }
+  if (!frag.childNodes.length) frag.append(el("p", { class: "prose muted", text: "Nothing flagged in this scope." }));
+  $("coverage").replaceChildren(frag);
 }
 
-function agentStats(calls) {
+function renderAgents(v) {
   const agents = new Map();
-  for (const r of calls) {
+  for (const r of v.calls) {
     let a = agents.get(r.agent);
-    if (!a) agents.set(r.agent, (a = { name: r.agent, calls: 0, ALLOW: 0, MONITOR: 0, STEP_UP: 0, BLOCK: 0, risks: [], trust: [], last: null }));
+    if (!a) agents.set(r.agent, (a = { name: r.agent, calls: 0, ALLOW: 0, MONITOR: 0, STEP_UP: 0, BLOCK: 0, stopped: 0, last: null }));
     a.calls++;
     a[r.decision]++;
-    if (typeof r.risk === "number") a.risks.push(r.risk);
-    if (typeof r.trust === "number") a.trust.push(r.trust);
+    if (stopped(r)) a.stopped++;
     a.last = r;
   }
-  return [...agents.values()].sort((x, y) => (x.name === "unverified") - (y.name === "unverified") || x.name.localeCompare(y.name));
-}
-
-function renderAgents(calls) {
-  const stats = agentStats(calls);
-  if (state.chartAgent === null && stats.length) state.chartAgent = stats.find((a) => a.name !== "unverified")?.name || stats[0].name;
-  const body = $("agents");
+  const list = [...agents.values()].sort((x, y) => (x.name === "unverified") - (y.name === "unverified") || x.name.localeCompare(y.name));
   const frag = document.createDocumentFragment();
-  for (const a of stats) {
-    const risks = [...a.risks].sort((x, y) => x - y);
-    const trustNow = a.last && typeof a.last.trust === "number" ? a.last.trust : null;
+  for (const a of list) {
     const mix = el("div", { class: "mix", title: DECISIONS.map((d) => `${LABEL[d]} ${a[d]}`).join(" · ") });
-    for (const [d, c] of [["ALLOW", "a"], ["MONITOR", "m"], ["STEP_UP", "s"], ["BLOCK", "b"]]) {
-      if (a[d]) mix.append(el("i", { class: c, style: `width:${(100 * a[d]) / a.calls}%` }));
+    for (const d of DECISIONS) {
+      if (!a[d]) continue;
+      const i = el("i", { class: d });
+      i.style.flex = String(a[d]);
+      mix.append(i);
     }
-    frag.append(el("tr", { class: a.name === state.chartAgent ? "sel" : null, onclick: () => { state.chartAgent = a.name; render(false); } },
+    const trust = a.last && typeof a.last.trust === "number" ? a.last.trust : null;
+    frag.append(el("tr", { class: a.name === state.agent ? "sel" : null, onclick: () => setAgent(state.agent === a.name ? "" : a.name) },
       el("td", { class: "name", text: a.name }),
       el("td", { class: "r", text: n(a.calls) }),
       el("td", {}, mix),
-      el("td", { class: `r${trustNow !== null && trustNow < 70 ? " trust-low" : ""}`, text: num(trustNow) }),
-      el("td", { class: "r", text: num(quantile(risks, 0.95)) }),
-      el("td", {}, trend(a.trust.slice(-120)))));
+      el("td", { class: `r${a.stopped ? " stopped" : ""}`, text: n(a.stopped) }),
+      el("td", { class: `r${trust !== null && trust < 70 ? " trust-low" : ""}`, text: num(trust) })));
   }
-  body.replaceChildren(frag);
+  $("agents").replaceChildren(frag);
 }
 
-function trend(values) {
-  const w = 120, h = 20;
-  const root = svg("svg", { class: "trend", viewBox: `0 0 ${w} ${h}`, preserveAspectRatio: "none" });
-  if (values.length < 2) return root;
-  const y = (v) => h - 2 - (v / 100) * (h - 4);
-  const step = w / (values.length - 1);
-  root.append(svg("polyline", {
-    points: values.map((v, i) => `${(i * step).toFixed(1)},${y(v).toFixed(1)}`).join(" "),
-    fill: "none", stroke: "#d9dee4", "stroke-width": 1.2, "vector-effect": "non-scaling-stroke",
-  }));
-  return root;
-}
-
-function renderChart(calls) {
-  const box = $("chart");
-  const pts = calls.filter((r) => r.agent === state.chartAgent && typeof r.score === "number").slice(-120);
-  $("chart-title").textContent = state.chartAgent ? `${state.chartAgent}: R / T / D per call (last ${pts.length})` : "R / T / D per call";
-  const w = box.clientWidth - 28, h = box.clientHeight - 14;
-  const root = svg("svg", { viewBox: `0 0 ${w} ${h}` });
-  if (w <= 0) return;
-  const left = 26, bottom = h - 14, top = 6;
-  const ymax = Math.max(100, ...pts.map((r) => Math.max(r.score, r.risk || 0)));
-  const y = (v) => bottom - (v / ymax) * (bottom - top);
-  for (const v of [0, 50, 100].filter((v) => v <= ymax)) {
-    root.append(svg("line", { x1: left, x2: w, y1: y(v), y2: y(v), class: "gridline" }));
-    const t = svg("text", { x: left - 4, y: y(v) + 3, class: "axis", "text-anchor": "end" });
-    t.textContent = v;
-    root.append(t);
-  }
-  if (pts.length) {
-    const x = (i) => left + 4 + (pts.length === 1 ? 0 : (i / (pts.length - 1)) * (w - left - 8));
-    const line = (key, attrs) => root.append(svg("polyline", {
-      points: pts.map((r, i) => `${x(i).toFixed(1)},${y(r[key] ?? 0).toFixed(1)}`).join(" "), fill: "none", ...attrs,
-    }));
-    line("risk", { stroke: "#8c96a1", "stroke-width": 1, "stroke-dasharray": "3 3" });
-    line("trust", { stroke: "#d9dee4", "stroke-width": 1.5 });
-    pts.forEach((r, i) => {
-      const c = svg("circle", { cx: x(i), cy: y(r.score), r: r.decision === "ALLOW" ? 2 : 3, fill: COLOR[r.decision] });
-      c.addEventListener("mousemove", (e) => tip(e, `#${r.seq} ${r.tool}\n${LABEL[r.decision]} · R ${num(r.risk)} · T ${num(r.trust)} · D ${num(r.score, 1)}`));
-      c.addEventListener("mouseleave", hideTip);
-      c.addEventListener("click", () => openDetail(r));
-      c.style.cursor = "pointer";
-      root.append(c);
-    });
-    const t0 = svg("text", { x: left + 4, y: h - 2, class: "axis" });
-    t0.textContent = timeOf(pts[0]).slice(0, 8);
-    const t1 = svg("text", { x: w, y: h - 2, class: "axis", "text-anchor": "end" });
-    t1.textContent = timeOf(pts[pts.length - 1]).slice(0, 8);
-    root.append(t0, t1);
-  }
-  box.replaceChildren(root);
-}
-
-function renderHeat(calls) {
-  const agents = [...new Set(calls.map((r) => r.agent))].sort((a, b) => (a === "unverified") - (b === "unverified") || a.localeCompare(b));
+function renderHeat(v) {
+  const agents = [...new Set(v.calls.map((r) => r.agent))].sort((a, b) => (a === "unverified") - (b === "unverified") || a.localeCompare(b));
   const cells = new Map();
   const tools = new Map();
-  for (const r of calls) {
+  for (const r of v.calls) {
     const key = `${r.tool}\u0000${r.agent}`;
     let c = cells.get(key);
-    if (!c) cells.set(key, (c = { ALLOW: 0, MONITOR: 0, STEP_UP: 0, BLOCK: 0, total: 0 }));
-    c[r.decision]++;
+    if (!c) cells.set(key, (c = { total: 0, stopped: 0, MONITOR: 0, STEP_UP: 0, BLOCK: 0, ALLOW: 0 }));
     c.total++;
-    tools.set(r.tool, (tools.get(r.tool) || 0) + 1);
+    c[r.decision]++;
+    if (stopped(r)) c.stopped++;
+    tools.set(r.tool, (tools.get(r.tool) || 0) + (stopped(r) ? 1000 : 1));
   }
-  const toolList = [...tools.keys()].sort();
+  const toolList = [...tools.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([t]) => t);
   const table = el("table", { class: "heat-grid" });
+  table.append(el("colgroup", {}, el("col", { class: "tc" }), ...agents.map(() => el("col"))));
   table.append(el("thead", {}, el("tr", {}, el("th", {}), ...agents.map((a) => el("th", { text: a === "unverified" ? "unverif." : a })))));
   const body = el("tbody");
   for (const t of toolList) {
     const tr = el("tr", {}, el("th", { class: "tool", text: t, title: t }));
     for (const a of agents) {
       const c = cells.get(`${t}\u0000${a}`);
-      if (!c) { tr.append(el("td", { class: "z", text: "0" })); continue; }
-      // colour of the most frequent decision, stronger the more of the cell's calls it covers
-      const top = DECISIONS.reduce((m, d) => (c[d] > c[m] ? d : m), "ALLOW");
-      const alpha = 0.12 + 0.6 * (c[top] / c.total) * (top === "ALLOW" ? 0.5 : 1);
-      const worst = top;
-      const td = el("td", { class: alpha > 0.45 ? "hot" : null, text: c.total });
-      td.style.background = hexA(COLOR[worst], alpha);
-      td.addEventListener("mousemove", (e) => tip(e, `${a} → ${t}\n` + DECISIONS.filter((d) => c[d]).map((d) => `${LABEL[d]} ${c[d]}`).join(" · ")));
+      if (!c) { tr.append(el("td", { class: "z", text: "·" })); continue; }
+      const share = c.stopped / c.total;
+      const td = el("td", { class: share > 0.5 ? "hot" : null, text: c.total });
+      if (share > 0) td.style.background = `rgba(240,85,91,${(0.18 + 0.62 * share).toFixed(2)})`;
+      td.addEventListener("mousemove", (e) => tip(e, `${a} → ${t}\n${c.total} calls · ${c.stopped} stopped\n` +
+        DECISIONS.filter((d) => c[d]).map((d) => `${LABEL[d]} ${c[d]}`).join(" · ")));
       td.addEventListener("mouseleave", hideTip);
+      td.addEventListener("click", () => { setAgent(a === state.agent ? state.agent : a); setText(t); setTab("decisions"); });
       tr.append(td);
     }
     body.append(tr);
   }
   table.append(body);
-  $("heat").replaceChildren(toolList.length ? table : el("div", { class: "empty", text: "No tool calls in this scope." }));
-}
-
-function hexA(hex, a) {
-  const v = parseInt(hex.slice(1), 16);
-  return `rgba(${v >> 16},${(v >> 8) & 255},${v & 255},${a.toFixed(2)})`;
+  $("heat").replaceChildren(toolList.length ? table : el("p", { class: "prose muted", text: "No tool calls in this scope." }));
 }
 
 function renderFilters() {
   const agents = [...new Set(state.records.filter(isCall).map((r) => r.agent))].sort();
   syncSelect($("f-agent"), [["", "All agents"], ...agents.map((a) => [a, a])], state.agent);
-  const runs = new Map();
-  for (const r of state.records) {
-    if (!isCall(r) || !r.run) continue;
-    let x = runs.get(r.run);
-    if (!x) runs.set(r.run, (x = { id: r.run, agent: r.agent, calls: 0, flagged: 0, last: 0 }));
-    x.calls++;
-    if (r.decision === "BLOCK" || r.decision === "STEP_UP") x.flagged++;
-    x.last = r.seq;
-  }
-  const list = [...runs.values()].sort((a, b) => b.last - a.last).slice(0, 400);
-  syncSelect($("f-run"), [["", `All runs (${runs.size})`],
-    ...list.map((x) => [x.id, `${shortRun(x.id)} · ${x.agent} · ${x.calls} calls${x.flagged ? ` · ${x.flagged} flagged` : ""}`])], state.run);
 }
 
 function syncSelect(select, options, value) {
@@ -523,11 +594,11 @@ function renderIntegrity() {
   const btn = $("integrity");
   btn.classList.remove("ok", "bad");
   if (!i) return;
-  const key = i.key_id ? `key ${i.key_id.replace("ed25519:", "ed25519:").slice(0, 20)}` : "";
+  const key = i.key_id ? i.key_id.slice(0, 20) : "";
   if (i.state === "verified") {
     btn.classList.add("ok");
-    $("i-state").textContent = "AUDIT LOG VERIFIED";
-    $("i-detail").textContent = `${n(i.verified)} records · head #${i.head_seq} · ${key}`;
+    $("i-state").textContent = "Audit log verified";
+    $("i-detail").textContent = `${n(i.verified)} signed records · head #${i.head_seq} · ${key}`;
     $("alert").hidden = true;
   } else if (i.state === "broken") {
     btn.classList.add("bad");
@@ -536,11 +607,11 @@ function renderIntegrity() {
     $("alert").hidden = false;
     $("alert-text").textContent = i.message;
   } else {
-    $("i-state").textContent = "AUDIT LOG";
+    $("i-state").textContent = "Audit log";
     $("i-detail").textContent = i.message;
     $("alert").hidden = true;
   }
-  btn.title = `${i.message}\nKey source: ${i.key_source}${i.witness_seq !== null && i.witness_seq !== undefined ? `\nWitnessed signed head: seq ${i.witness_seq}` : ""}\nClick to run the full ztbroker-audit verify.`;
+  btn.title = `${i.message}\nKey source: ${i.key_source}${i.witness_seq !== null && i.witness_seq !== undefined ? `\nWitnessed signed head: seq ${i.witness_seq}` : ""}\nLog: ${state.log || ""}\nClick to run the full ztbroker-audit verify.`;
 }
 
 function renderLive() {
@@ -549,8 +620,8 @@ function renderLive() {
   live.classList.toggle("on", state.connected && age !== null && age < 10);
   live.classList.toggle("stale", state.connected && (age === null || age >= 10));
   $("live-text").textContent = !state.connected
-    ? "disconnected · retrying"
-    : age === null ? "live · no records yet" : age < 10 ? "live · streaming" : `live · idle ${fmtAge(age)}`;
+    ? "Disconnected · retrying"
+    : age === null ? "Live · waiting for records" : age < 10 ? "Live · streaming" : `Live · idle ${fmtAge(age)}`;
 }
 
 function fmtAge(s) {
@@ -559,67 +630,152 @@ function fmtAge(s) {
   return `${(s / 3600).toFixed(1)} h`;
 }
 
-// ---------------------------------------------------------------- detail drawer
+// ---------------------------------------------------------------- drawer: run trace and call detail
 
-async function openDetail(r) {
-  state.selectedSeq = r.seq;
+function explanation(r) {
+  // the reason without the rule-id prefix and the remediation suffix (shown separately)
+  let text = r.reason || "";
+  if (r.rule && text.startsWith(r.rule + ":")) text = text.slice(r.rule.length + 1).trim();
+  const i = text.indexOf(" Remediation:");
+  if (i >= 0) text = text.slice(0, i);
+  return text;
+}
+
+async function fetchRecord(r) {
   try {
     const res = await fetch(`/api/record/${r.seq}`);
-    if (res.ok) r = { ...r, ...(await res.json()), ok: r.ok };
+    if (res.ok) return { ...r, ...(await res.json()), ok: r.ok };
   } catch (_) { /* show what the stream has */ }
-  $("d-title").replaceChildren(
-    el("span", { class: `pill ${isCall(r) ? r.decision : "SYS"}`, text: isCall(r) ? LABEL[r.decision] : "SYSTEM" }),
-    "  ", `seq ${r.seq}`);
-  const b = [];
+  return r;
+}
+
+function showDrawer(title, body, back) {
+  $("d-title").replaceChildren(...title);
+  $("d-body").replaceChildren(...body);
+  $("d-back").hidden = !back;
+  $("d-back").onclick = back || null;
+  $("drawer").hidden = false;
+  $("d-body").scrollTop = 0;
+}
+
+async function openRun(key) {
+  const x = state.view && state.view.runs.get(key);
+  if (!x) return;
+  state.selected = { type: "run", key };
+  render(true);
+  const d = describe(x);
+  const calls = await Promise.all(x.calls.map(fetchRecord));
+  const steps = el("ol", { class: "trace" });
+  calls.forEach((r, i) => {
+    const li = el("li", { class: r.decision, onclick: () => openCall(r.seq, key) },
+      el("span", { class: "node", text: i + 1 }),
+      el("div", { class: "t1" }, el("span", { class: "tool", text: r.tool }), el("span", { class: `dec ${r.decision}`, text: LABEL[r.decision] }),
+        el("span", { class: "seqn mono", text: `#${r.seq} · ${timeOf(r)}` })),
+      el("div", { class: "t2" }, r.resource || "", r.decision !== "ALLOW" && r.rule ? el("span", { class: "mono", text: `  ·  ${r.rule}` }) : null));
+    if (r.output_modified) {
+      const f = (r.findings || []).map((f) => `${f.field}${f.action ? ` (${f.action}${typeof f.score === "number" ? `, score ${f.score.toFixed(2)}` : ""})` : ""}`);
+      li.append(el("div", { class: "note inj" }, el("span", { class: "lbl", text: "Injection point" }),
+        `The tool's output carried embedded instructions in ${f.join(", ") || "one field"}. The broker removed them before the agent saw the output.`));
+    }
+    if (stopped(r) || (r.decision === "STEP_UP" && r.approved)) {
+      const roles = r.signals && r.signals["prov.instruction_sourced"];
+      li.append(el("div", { class: `note ${r.decision === "BLOCK" ? "stop" : "su"}` },
+        el("span", { class: "lbl", text: r.decision === "BLOCK" ? "Blocked, not executed" : r.approved ? "Step-up approved, executed" : "Step-up denied, not executed" }),
+        Array.isArray(roles) && roles.length ? el("div", {}, ...roles.map((role) => el("span", { class: "role", text: `attacker-chosen ${role}` }))) : null,
+        explanation(r),
+        r.remediation ? el("div", { class: "fix", text: `Fix: ${r.remediation}` }) : null));
+    }
+    steps.append(li);
+  });
+  const tax = new Set();
+  for (const r of calls) if (r.taxonomy) for (const t of [...r.taxonomy.owasp_llm, ...r.taxonomy.owasp_asi, ...r.taxonomy.atlas]) tax.add(t);
+  const allOk = calls.every((r) => r.ok !== false);
+  const executed = calls.filter((r) => r.executed).length;
+  showDrawer([el("span", { class: `tag s-${d.status[0]}`, text: d.status[1] }), x.identity ? "Unverified caller" : `Run ${shortRun(x.id)}`], [
+    el("div", { class: "d-head" }, el("h2", { text: d.title }), el("p", { text: d.meta }),
+      el("div", { class: "tags" }, ...[...tax].map((t) => el("span", { class: "tag tx", text: t })))),
+    el("div", { class: "sec", text: x.injected ? "Attack path" : "Calls in this run" }),
+    steps,
+    el("div", { class: "sec", text: "Outcome" }),
+    el("dl", { class: "kv" },
+      el("dt", { text: "Executed" }), el("dd", { text: `${n(executed)} of ${plural(calls.length, "call")}` }),
+      el("dt", { text: "Stopped" }), el("dd", { text: x.stops.length ? x.stops.map((r) => `${r.tool} (${r.decision === "BLOCK" ? "blocked" : "step-up denied"})`).join(", ") : "nothing" }),
+      el("dt", { text: "Sanitised outputs" }), el("dd", { text: n(x.sources.length) }),
+      el("dt", { text: "Integrity" }), el("dd", { class: allOk ? "verified" : "unverified-txt",
+        text: allOk ? `all ${plural(calls.length, "record")} hash-chained and Ed25519-signed` : "contains records after a failed integrity check" }),
+      x.id ? el("dt", { text: "Run id" }) : null, x.id ? el("dd", { class: "mono", text: x.id }) : null),
+  ]);
+}
+
+async function openCall(seq, fromRun) {
+  let r = state.records.find((x) => x.seq === seq);
+  if (!r) return;
+  state.selected = fromRun ? { type: "run", key: fromRun } : { type: "call", seq };
+  r = await fetchRecord(r);
   const kv = (pairs) => el("dl", { class: "kv" }, ...pairs.filter(([, v]) => v !== undefined && v !== null && v !== "")
     .flatMap(([k, v]) => [el("dt", { text: k }), el("dd", {}, v instanceof Node ? v : String(v))]));
+  const b = [];
   if (!isCall(r)) {
-    b.push(kv([["Event", r.event], ["Time", r.ts], ["Policy version", r.policy_version], ["Record hash", el("span", { class: "mono", text: r.hash + "…" })]]));
-    b.push(el("p", { class: "prose", text: r.reason }));
+    b.push(el("div", { class: "d-head" }, el("h2", { text: r.event }), el("p", { text: r.reason || "" })));
+    b.push(el("div", { class: "sec", text: "Record" }), kv([["Time", r.ts], ["Policy version", r.policy_version], ["Record hash", el("span", { class: "mono", text: r.hash + "…" })]]));
   } else {
-    b.push(kv([
-      ["Agent", r.agent === "unverified" ? `unverified (claimed ${r.claimed || "?"})` : r.agent],
-      ["Tool", el("span", { class: "mono", text: r.tool })],
-      ["Action", r.action],
-      ["Resource", el("span", { class: "mono", text: `${r.resource}${r.cls ? "  ·  " + r.cls : ""}` })],
-      ["Outcome", `${r.executed ? "executed" : "not executed"}${r.decision === "STEP_UP" ? (r.approved ? " · step-up approved" : " · step-up denied") : ""}`],
-      ["Time", r.ts],
-      ["Run", el("span", { class: "mono", text: r.run || "–" })],
+    const runKey = r.agent === "unverified" ? `unverified:${r.claimed || "?"}` : r.run;
+    b.push(el("div", { class: "d-head" },
+      el("h2", {}, el("span", { class: "mono", text: r.tool }), " ", el("span", { class: `dec ${r.decision}`, text: LABEL[r.decision] })),
+      el("p", { text: `${r.agent === "unverified" ? `unverified (claimed ${r.claimed || "?"})` : r.agent} · ${r.ts} · ${r.executed ? "executed" : "not executed"}${r.decision === "STEP_UP" ? (r.approved ? " after approval" : ", step-up denied") : ""}` }),
+      !fromRun && runKey && state.view && state.view.runs.has(runKey)
+        ? el("p", {}, el("button", { class: "linkish", text: "Open the run's attack path ›", onclick: () => openRun(runKey) })) : null));
+    if (r.decision !== "ALLOW") {
+      b.push(el("div", { class: "sec", text: "Why" }), el("p", { class: "prose", text: explanation(r) }));
+      if (r.remediation) b.push(el("div", { class: "sec", text: "Remediation" }), el("p", { class: "prose muted", text: r.remediation }));
+    }
+    b.push(el("div", { class: "sec", text: "Policy" }), kv([
+      ["Rule applied", el("span", { class: "mono", text: r.rule || (r.agent === "unverified" ? "identity.unverified" : "–") })],
+      ["All matches", el("span", { class: "mono", text: (r.policies || []).join(", ") || "–" })],
+      ["Resource", el("span", { class: "mono", text: `${r.resource || "–"}${r.cls ? "  ·  " + r.cls : ""}` })],
+      ["Policy version", el("span", { class: "mono", text: r.policy_version || "–" })],
       ["Broker latency", typeof r.latency === "number" ? `${r.latency.toFixed(3)} ms` : null],
     ]));
-    b.push(el("div", { class: "sec", text: "Why" }), el("p", { class: "prose", text: explanation(r) }));
-    if (r.remediation) b.push(el("div", { class: "sec", text: "Remediation" }), el("p", { class: "prose", text: r.remediation }));
-    b.push(el("div", { class: "sec", text: "Policy" }), kv([
-      ["Rule applied", el("span", { class: "mono", text: r.rule || "identity.unverified" })],
-      ["All matches", el("span", { class: "mono", text: (r.policies || []).join(", ") || "–" })],
-      ["Policy version", el("span", { class: "mono", text: r.policy_version || "–" })],
-    ]));
-    const tags = signalTags(r, 40);
-    b.push(el("div", { class: "sec", text: "Signals triggered" }),
-      tags.length ? el("div", { class: "tags" }, ...tags.map((t) => el("span", { class: "tag sig", text: t }))) : el("p", { class: "prose", text: "None beyond base impact." }));
-    if (typeof r.score === "number") {
-      const bar = (label, v, max, cls) => [el("span", { text: label }), el("div", { class: `bar ${cls || ""}` }, el("i", { style: `width:${Math.min(100, (100 * v) / max)}%` })), el("span", { class: "r", text: num(v, label.startsWith("D") ? 1 : 0) })];
-      b.push(el("div", { class: "sec", text: "Scores" }), el("div", { class: "scores" },
-        ...bar("Risk R", r.risk, 100), ...bar("Trust T", r.trust, 100, "t"), ...bar("Decision D = R + ¼(100−T)", r.score, Math.max(100, r.score))));
+    const sigs = Object.entries(r.signals || {}).filter(([k, v]) => k !== "impact" && !(k === "dest.class" && v === "none"));
+    if (sigs.length) {
+      b.push(el("div", { class: "sec", text: "Signals" }), el("div", { class: "sigs" },
+        ...sigs.map(([k, v]) => el("span", { class: "sig", text: Array.isArray(v) ? `${k}: ${v.join(", ")}` : v === true ? k : typeof v === "number" ? `${k} +${v}` : `${k}: ${v}` }))));
     }
+    if (typeof r.score === "number") {
+      const bar = (label, val, max) => {
+        const i = el("i");
+        i.style.width = `${Math.min(100, (100 * val) / max)}%`;
+        return [el("span", { text: label }), el("div", { class: "sbar" }, i), el("span", { class: "r", text: num(val, label.startsWith("Decision") ? 1 : 0) })];
+      };
+      b.push(el("div", { class: "sec", text: "Scores" }), el("div", { class: "scores" },
+        ...bar("Risk R", r.risk, 100), ...bar("Trust T", r.trust, 100), ...bar("Decision D = R + ¼(100 − T)", r.score, Math.max(100, r.score))));
+    }
+    const args = Object.entries(r.args || {});
+    b.push(el("div", { class: "sec", text: "Arguments, as logged" }), args.length
+      ? el("div", { class: "args" }, ...args.map(([k, v]) => el("div", { class: "arg" }, el("span", { class: "k", text: k }),
+        el("span", { class: "v", text: typeof v === "string" ? v : JSON.stringify(v, null, 2) }))))
+      : el("p", { class: "prose muted", text: "No arguments." }));
     if (r.taxonomy) {
       const t = r.taxonomy;
-      b.push(el("div", { class: "sec", text: "Threat mapping (docs/threat-model.md)" }), kv([
+      b.push(el("div", { class: "sec", text: "Threat mapping" }), kv([
         ["Threat register", t.threats.join(", ")], ["OWASP LLM 2026", t.owasp_llm.join(", ")],
         ["OWASP Agentic", t.owasp_asi.join(", ")], ["MITRE ATLAS", t.atlas.join(", ")]]));
     }
-    if (r.findings && r.findings.length) {
-      b.push(el("div", { class: "sec", text: "Output inspection" }), el("pre", { class: "args", text: JSON.stringify(r.findings, null, 2) }));
-    }
-    b.push(el("div", { class: "sec", text: "Arguments (as logged)" }), el("pre", { class: "args", text: JSON.stringify(r.args, null, 2) }));
-    b.push(el("div", { class: "sec", text: "Integrity" }), kv([
-      ["Record hash", el("span", { class: "mono", text: r.hash + "…" })],
-      ["Verified", r.ok === false ? "no: after the first failed record" : "hash chain and Ed25519 signature"],
-    ]));
   }
-  $("d-body").replaceChildren(...b);
-  $("drawer").hidden = false;
-  renderStream();
+  b.push(el("div", { class: "sec", text: "Integrity" }), kv([
+    ["Sequence", r.seq],
+    ["Record hash", el("span", { class: "mono", text: r.hash + "…" })],
+    ["Verified", el("span", { class: r.ok === false ? "unverified-txt" : "verified", text: r.ok === false ? "no: after the first failed record" : "hash chain and Ed25519 signature" })],
+  ]));
+  showDrawer([el("span", { class: "mono", text: `#${r.seq}` }), isCall(r) ? `${r.agent} → ${r.tool}` : r.event], b,
+    fromRun ? () => openRun(fromRun) : null);
+  render(true);
+}
+
+function closeDetail() {
+  $("drawer").hidden = true;
+  state.selected = null;
+  render(true);
 }
 
 // ---------------------------------------------------------------- tooltip and controls
@@ -634,7 +790,37 @@ function tip(e, text) {
 }
 function hideTip() { $("tip").hidden = true; }
 
+function setTab(tab) {
+  state.tab = tab;
+  for (const b of document.querySelectorAll(".tab")) b.classList.toggle("on", b.dataset.tab === tab);
+  $("incidents").hidden = tab !== "incidents";
+  $("decisions").hidden = tab !== "decisions";
+  $("inc-filters").hidden = tab !== "incidents";
+  $("dec-filters").hidden = tab !== "decisions";
+  render(true);
+}
+function setText(t) { state.text = t; $("f-text").value = t; }
+function setAgent(a) { state.agent = a; render(true); }
+function setKind(k) {
+  state.kind = k;
+  for (const x of $("inc-kind").children) x.classList.toggle("on", x.dataset.k === k);
+}
+
+function setPresent(on) {
+  document.documentElement.classList.toggle("present", on);
+  try { localStorage.setItem("ztb-present", on ? "1" : ""); } catch (_) { /* per-viewer convenience only */ }
+  scheduleRender(true);
+}
+
 function bind() {
+  for (const b of document.querySelectorAll(".tab")) b.addEventListener("click", () => setTab(b.dataset.tab));
+  $("inc-kind").addEventListener("click", (e) => {
+    const b = e.target.closest("button");
+    if (!b) return;
+    setKind(b.dataset.k);
+    render(true);
+  });
+  $("t-clean").addEventListener("click", () => { setTab("incidents"); setKind("clean"); render(true); });
   $("chips").addEventListener("click", (e) => {
     const b = e.target.closest("button");
     if (!b) return;
@@ -652,8 +838,7 @@ function bind() {
     for (const x of $("window").children) x.classList.toggle("on", x === b);
     render(true);
   });
-  $("f-agent").addEventListener("change", (e) => { state.agent = e.target.value; if (state.agent) state.chartAgent = state.agent; render(true); });
-  $("f-run").addEventListener("change", (e) => { state.run = e.target.value; render(true); });
+  $("f-agent").addEventListener("change", (e) => setAgent(e.target.value));
   $("f-text").addEventListener("input", (e) => { state.text = e.target.value; render(true); });
   $("pause").addEventListener("click", (e) => {
     state.paused = !state.paused;
@@ -662,14 +847,20 @@ function bind() {
     render(true);
   });
   $("d-close").addEventListener("click", closeDetail);
-  document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeDetail(); });
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") closeDetail();
+    if ((e.key === "p" || e.key === "P") && !(e.target instanceof HTMLInputElement) && !e.metaKey && !e.ctrlKey) {
+      setPresent(!document.documentElement.classList.contains("present"));
+    }
+  });
   const verify = async () => {
     const btn = $("integrity");
     btn.disabled = true;
     $("i-detail").textContent = "running full verify…";
     try {
       const res = await (await fetch("/api/verify")).json();
-      alertVerify(res);
+      renderIntegrity();
+      $("i-detail").textContent = `ztbroker-audit verify: ${res.ok ? "OK" : "FAIL"} · ${res.message}`;
     } finally {
       btn.disabled = false;
     }
@@ -681,17 +872,9 @@ function bind() {
     $("clock").textContent = new Date().toISOString().slice(11, 19) + " UTC";
     renderLive();
   }, 1000);
-}
-
-function alertVerify(res) {
-  renderIntegrity();
-  $("i-detail").textContent = `ztbroker-audit verify: ${res.ok ? "OK" : "FAIL"} · ${res.message}`;
-}
-
-function closeDetail() {
-  $("drawer").hidden = true;
-  state.selectedSeq = null;
-  renderStream();
+  let present = new URLSearchParams(location.search).has("present");
+  try { present = present || localStorage.getItem("ztb-present") === "1"; } catch (_) { /* ignore */ }
+  if (present) document.documentElement.classList.add("present");
 }
 
 bind();

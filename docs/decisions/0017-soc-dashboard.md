@@ -36,9 +36,22 @@ server or agent tokens, and should make the audit trail's integrity visible. ADR
   `--pubkey` / `--fingerprint` override; otherwise the key in `log_start` is trusted and the badge says so.
 - **OWASP / ATLAS on the cards** come from a small map keyed by our own rule-id families (`soc/threats.py`), taken
   from the threat register in `threat-model.md`. It is display-only; the broker's records are unchanged.
-- **Scale.** The stream payload omits detail-only fields (arguments, findings, all policy matches), which the drawer
-  fetches per record from `/api/record/<seq>`. A 20 000-record log loads in about a second; the page renders the
-  newest 400 matching rows and the newest 150 flagged cards.
+- **Scale.** The stream payload omits detail-only fields (arguments, all policy matches, finding scores and spans),
+  which the drawer fetches per record from `/api/record/<seq>`. A 20 000-record log loads in about a second; the
+  page renders the newest 400 matching rows and the newest 300 incidents.
+- **Incidents, not events (revision, 2026-12-08).** The first layout led with per-call counts and a wall of event
+  cards. "Blocked 44 %" read like over-blocking, and the main result, attacks stopped with clean runs left alone,
+  wasn't on screen. The console now answers that first. Calls are grouped by `run_id` into incidents, using generic
+  evidence only: a run *read injected text* when one of its outputs was sanitised or a call carries
+  `run.instruction_seen`. What was stopped comes from `decision`, `executed` and `approved`, and the incident's
+  name from the rule family (`soc/static/app.js`, keyed by our own rule-id prefixes, never by sandbox data). The
+  headline is the five numbers a reviewer asks about: threats stopped, injections neutralised, blocks in clean runs
+  (the false-positive proxy, with its denominator), unverified callers refused, and broker overhead. Every number
+  comes from the signed log; nothing comes from the benchmark's own report. A run's drawer shows the attack path
+  (injection point → hijacked call → rule, reason, attacker-chosen roles, fix). Colour carries state only: ALLOW is
+  neutral grey. Presenter mode (`P`, or `?present`) enlarges the type and hides the side column for the demo video.
+  The stream now keeps the sanitised field names and the `run.instruction_seen` flag on ALLOW calls, since the
+  grouping depends on them.
 
 ## Consequences
 
