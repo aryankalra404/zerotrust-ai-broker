@@ -27,6 +27,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from ztbroker import config
 from ztbroker.pdp.model import Trust
 
 HISTORY = 20  # recent changes kept per agent in the state file
@@ -178,16 +179,12 @@ _book: TrustBook | None = None
 _book_lock = threading.Lock()
 
 
-def state_path() -> Path | None:
-    raw = os.environ.get("ZTB_TRUST_STATE", "").strip()
-    return Path(raw) if raw else None
-
-
 def book() -> TrustBook:
     global _book
     with _book_lock:
-        if _book is None or _book.path != state_path():
-            _book = TrustBook(state_path())
+        path = config.trust_state_path()
+        if _book is None or _book.path != path:
+            _book = TrustBook(path)
         return _book
 
 

@@ -26,3 +26,9 @@ def key_dir() -> Path:
 def signing_seed() -> str | None:
     """Optional base64 Ed25519 seed supplied by the operator instead of a key file. Never logged."""
     return os.environ.get("ZTB_AUDIT_SIGNING_KEY") or None
+
+
+def trust_state_path() -> Path | None:
+    """Optional file that keeps each agent's adaptive trust across restarts (ADR 0020); unset = in memory only."""
+    raw = os.environ.get("ZTB_TRUST_STATE", "").strip()
+    return Path(raw) if raw else None

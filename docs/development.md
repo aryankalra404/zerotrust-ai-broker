@@ -62,6 +62,7 @@ For a demo where you play the human approver: `uv run sentinel tools --approver-
 | `SENTINEL_BROKER_HOST` / `_PORT` | `127.0.0.1` / `8200` | `sentinel broker` |
 | `ZTB_AUDIT_LOG` | `audit/audit.jsonl` (`/data/audit/audit.jsonl` in the container) | our audit writer |
 | `ZTB_POLICY_DIR` | `policies` (`/app/policies` in the container) | our policy loader |
+| `ZTB_TRUST_STATE` | unset: adaptive trust lives in memory for the broker's lifetime | adaptive trust (ADR 0020); a file path keeps it across restarts |
 
 ## Ground rules (from the competition rules)
 
