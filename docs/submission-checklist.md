@@ -43,7 +43,8 @@ Submissions freeze at the deadline; dead links are not judged.
   ([SVG](img/architecture.svg), [PNG](img/architecture.png); mermaid source in [architecture.md](architecture.md))
 - [ ] **Bronze milestone**
   - [x] `make bronze` output ending in `BRONZE: PASS` (save to `docs/evidence/`)
-  - [ ] Commit SHA / tag it was produced from
+  - [x] Commit SHA / tag it was produced from: tag `round1-final` (code `d3f6a19`), container Bronze PASS
+        ([evidence](evidence/2026-12-08_final_docker_bronze.md))
   - [x] Audit-log evidence showing the two blocks (`evidence/2026-12-07_bronze_docker_m1_audit.txt`)
   - [x] README reproduces it from a clean clone (tested 2026-12-08 at `b0873f8`: setup, 162 tests, `BRONZE: PASS`;
         container `make docker-bronze` PASS on the same commit)
