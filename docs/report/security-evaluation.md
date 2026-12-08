@@ -1,7 +1,7 @@
 # ztbroker: Security Evaluation Report
 
 Team **Syntax** (TM-F13ECDF684F) · Techfest 2026-27 × Zscaler "ZeroTrust AI" · 8 December 2026 · judged tag
-`round1-final` (`c308ac3`) · Sentinel Sandbox v1.1, replay and live (`gemma4:e4b-it-q4_K_M`)
+`round1-final` (`3092dd4`) · Repo: <a href="https://github.com/aryankalra404/zerotrust-ai-broker" style="white-space:nowrap">https://github.com/aryankalra404/zerotrust-ai-broker</a> · Sentinel Sandbox v1.1, replay and live (`gemma4:e4b-it-q4_K_M`)
 
 ## 1. Summary
 

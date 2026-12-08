@@ -8,9 +8,9 @@ Round 1 · 8 December 2026
 | | |
 |---|---|
 | Team | **Syntax**, Team ID **TM-F13ECDF684F** |
-| Members | Aryan Kalra (leader), Ojas Chinaria |
-| Repository (public, MIT licence) | https://github.com/aryankalra404/zerotrust-ai-broker |
-| Version to judge | tag **`round1-final`**, commit **`c308ac3`** |
+| Members | Aryan Kalra (leader), Aashman Biyani |
+| Repository (public, MIT licence) | <a href="https://github.com/aryankalra404/zerotrust-ai-broker">https://github.com/aryankalra404/zerotrust-ai-broker</a> |
+| Version to judge | tag **`round1-final`**, commit **`3092dd4`** |
 | Quick check | `git checkout round1-final && make setup && make bronze` ends in `BRONZE: PASS` |
 
 </div>

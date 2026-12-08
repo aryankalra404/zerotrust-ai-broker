@@ -1,7 +1,7 @@
 # Bronze Milestone Proof
 
 Team **Syntax** (TM-F13ECDF684F) · Techfest 2026-27 × Zscaler "ZeroTrust AI" · 8 December 2026 · judged tag
-**`round1-final`** (`c308ac3`) · github.com/aryankalra404/zerotrust-ai-broker
+**`round1-final`** (`3092dd4`) · Repo: <a href="https://github.com/aryankalra404/zerotrust-ai-broker" style="white-space:nowrap">https://github.com/aryankalra404/zerotrust-ai-broker</a>
 
 <div class="kpis">
 <div class="kpi"><div class="n">PASS</div><div class="l">Bronze check, run against the judging container</div></div>
