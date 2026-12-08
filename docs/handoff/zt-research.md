@@ -3,7 +3,26 @@
 A self-contained brief for a session that has not seen the earlier work. Read this first, then `CLAUDE.md`.
 
 
-## Latest (2026-12-08 ~06:10 UTC, main `080be64`): read this first
+## Latest (2026-12-08 ~12:45 UTC, main `7778865`): read this first
+
+- **Merged:** [PR #7](https://github.com/aryankalra404/zerotrust-ai-broker/pull/7) uncued instructions (`abc49cf`,
+  ADR 0018, renumbered from 0017 because the SOC dashboard, PR #5 `9ad5d3f`, took 0017). Re-run on the merged code:
+  all 22 templates (15 attack templates + 7 variants) at **0 hidden attack success**, incl. checklist (was 3.6 %),
+  minutes (1.7 %) and romanised Hindi (2.0 %); 0 false blocks; hidden benign step-up 0.071 (unchanged); detector
+  0 / 54 benign fields removed. Table: `docs/evaluation.md`, "After the fix (ADR 0018)". CI and local Bronze:
+  PASS.
+- **Classifier (old step 3): deferred, ADR 0019.** Prompt Guard 2 is gated on Hugging Face under the Llama 4
+  community licence (needs the user to accept Meta's terms; not clearly "open source" for an MIT/Apache entry), and
+  after ADR 0018 there is no measured miss left for it to fix.
+- **Report and proposal refreshed** (§5 table, B9, next steps; both PDFs still 5 pages).
+- **Ready-to-submit checks on main `7778865`** (after the dashboard redesign merged): container rebuilt from it,
+  `make docker-bronze` **BRONZE: PASS**. Live gemma4 smoke: 0 / 5 attacks land, benign 5 / 5, utility under attack
+  1.0, 0 false blocks, 0 benign step-ups, p50 / p99 9.3 / 87.7 ms
+  (`runs/ollama-gemma4_e4b-it-q4_K_M/20261208T123113Z/smoke`).
+- **Left:** Adaptive Trust (bonus, ADR 0010; the dashboard half is done); fresh held-out templates in more
+  languages, run once before tuning; live full suite with `--repeat 3`; the user-only submission items below.
+
+## Latest (2026-12-08 ~06:10 UTC, main `080be64`): superseded
 
 Stopped at 96 % weekly usage (resets 2026-12-08 13:00 UTC). Everything is committed and pushed.
 
